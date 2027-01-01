@@ -14,7 +14,7 @@ import pandas as pd
 import sklearn
 from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score,
                              precision_score, recall_score)
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedGroupKFold, train_test_split
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -37,6 +37,7 @@ SEED = 42
 MAX_DEPTH = 4
 PRUNING = 0.002     # removes tree branches that hardly change the answer
 FASTEST_TYPISTS = 5
+TEST_SHARE = 0.3
 ALERT_CONFIDENCE = Config().min_confidence  # the live program's default
 
 
@@ -86,26 +87,65 @@ def train_models(train):
     return {"Decision Tree": tree.fit(x, y), "KNN": knn.fit(x, y)}
 
 
-def evaluate(model, test):
+def score(test, predicted):
+    """Compare the model's answers with the true labels."""
     y = test["label"].to_numpy()
-    predicted = model.predict(test[FEATURE_NAMES].to_numpy())
     return {
         "accuracy": accuracy_score(y, predicted),
         "precision": precision_score(y, predicted, zero_division=0),
         "recall": recall_score(y, predicted, zero_division=0),
         "f1": f1_score(y, predicted, zero_division=0),
         "confusion_matrix": confusion_matrix(y, predicted, labels=[HUMAN, AUTOMATED]).tolist(),
+        # Share of each automated variant that was called AUTOMATED.
+        "caught": {variant: float(predicted[test["variant"] == variant].mean())
+                   for variant in VARIANTS if (test["variant"] == variant).any()},
     }
 
 
-def split(data):
-    """70% train, 30% test, with the same share of every variant in both."""
-    return train_test_split(data, test_size=0.3, stratify=data["variant"], random_state=SEED)
+def evaluate(model, test):
+    return score(test, model.predict(test[FEATURE_NAMES].to_numpy()))
 
 
-def detection_by_variant(model, test):
-    """Share of each automated variant that the model catches."""
-    return {v: evaluate(model, test[test["variant"] == v])["recall"] for v in VARIANTS}
+def split_random(data):
+    """70% train, 30% test, with the same share of every variant in both.
+
+    The same person's windows land in both parts, so the score is optimistic.
+    """
+    return train_test_split(data, test_size=TEST_SHARE, stratify=data["variant"],
+                            random_state=SEED)
+
+
+def split_by_person(data):
+    """Keep 30% of the people, and 30% of the scripts of each variant, for testing.
+
+    Every automated window comes from its own script, so it has its own subject
+    name. No person or script is ever in both parts.
+    """
+    rng = np.random.default_rng(SEED)
+    test_subjects = []
+    for _variant, group in data.groupby("variant"):
+        subjects = rng.permutation(np.sort(group["subject"].unique()))
+        test_subjects.extend(subjects[:round(len(subjects) * TEST_SHARE)])
+    in_test = data["subject"].isin(test_subjects)
+    return data[~in_test], data[in_test]
+
+
+def cross_validate_by_person(data, folds=5):
+    """Test everyone once, always with a model that never saw that person.
+
+    The data is cut into 5 groups of people. Each group is tested with models
+    trained on the other 4 groups, then all the answers are scored together.
+    """
+    splitter = StratifiedGroupKFold(folds, shuffle=True, random_state=SEED)
+    answers, per_group = {}, {}
+    for train_rows, test_rows in splitter.split(data, data["variant"], data["subject"]):
+        test = data.iloc[test_rows]
+        for name, model in train_models(data.iloc[train_rows]).items():
+            predicted = model.predict(test[FEATURE_NAMES].to_numpy())
+            answers.setdefault(name, np.zeros(len(data), dtype=int))[test_rows] = predicted
+            per_group.setdefault(name, []).append(float(np.mean(predicted == test["label"])))
+    return {name: {**score(data, predicted), "group_accuracy": per_group[name]}
+            for name, predicted in answers.items()}
 
 
 def alert_rate(model, windows):
@@ -127,7 +167,7 @@ def hard_test_fast_typists(data):
     speed = human.groupby("subject")["mean_delay_ms"].mean().sort_values()
     fastest = list(speed.index[:FASTEST_TYPISTS])
     is_fast = data["subject"].isin(fastest)
-    others, _ = split(data[~is_fast])
+    others, _ = split_by_person(data[~is_fast])
     result = {"typists": fastest, "windows": int(is_fast.sum())}
     for name, model in train_models(others).items():
         predicted = model.predict(data.loc[is_fast, FEATURE_NAMES].to_numpy())
@@ -152,7 +192,7 @@ def plot_confusion_matrices(results, path):
         ax.set(xlabel="Model's answer", ylabel="True class", title=model)
         ax.tick_params(length=0)
         ax.spines[:].set_visible(False)
-    fig.suptitle("Confusion matrix on the 30% test set (typing windows)")
+    fig.suptitle("Confusion matrix when every person is new to the model (typing windows)")
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     return fig
@@ -169,27 +209,40 @@ def plot_tree_diagram(tree, path):
     return fig
 
 
-def format_report(report):
+def format_scores(results):
     lines = []
-    for name, m in report["main_test"].items():
+    for name, m in results.items():
         (tn, fp), (fn, tp) = m["confusion_matrix"]
         lines += [
-            f"{name} on the 30% test set",
+            name,
             f"  accuracy {m['accuracy']:.4f}   precision {m['precision']:.4f}   "
             f"recall {m['recall']:.4f}   F1 {m['f1']:.4f}",
             f"  human windows:     {tn} correct, {fp} false alarms",
             f"  automated windows: {tp} caught, {fn} missed",
-            "  caught by variant: " + ", ".join(
-                f"{v} {r:.1%}" for v, r in report["detection_by_variant"][name].items()),
-            "",
+            "  caught by variant: " + ", ".join(f"{v} {r:.1%}" for v, r in m["caught"].items()),
         ]
+        if "group_accuracy" in m:
+            lines.append("  accuracy of each group of people: "
+                         + ", ".join(f"{a:.1%}" for a in m["group_accuracy"]))
+        lines.append("")
+    return lines
+
+
+def format_report(report):
+    lines = ["TEST BY PERSON, 5 groups: all people, each tested by a model that never saw them", ""]
+    lines += format_scores(report["by_person"])
+    people = report["unseen_people"]
+    lines += [f"THE SAVED MODEL on the {len(people)} people kept out of its training", ""]
+    lines += format_scores(report["unseen_test"])
+    lines += ["RANDOM SPLIT, for comparison: the same people are in training and test", ""]
+    lines += format_scores(report["random_split"])
     lines.append("Hard test (a): trained without random-delay, then tested on it")
     lines += [f"  {name}: {m['recall']:.1%} of random-delay windows caught"
               for name, m in report["hard_test_unseen_attack"].items()]
     b = report["hard_test_fast_typists"]
     lines += ["", f"Hard test (b): the {len(b['typists'])} fastest typists "
                   f"({', '.join(b['typists'])}), left out of training, {b['windows']} windows"]
-    lines += [f"  {name}: {b[name]:.1%} false alarms" for name in report["main_test"]]
+    lines += [f"  {name}: {b[name]:.1%} false alarms" for name in report["by_person"]]
     lines += ["", f"The live program (tree, alerts only from {ALERT_CONFIDENCE:.0%} confidence)"]
     lines += [f"  alert on {kind} windows: {rate:.1%}" for kind, rate in report["live_alerts"].items()]
     lines.append(f"  alert on the fastest typists: {b['live_alerts']:.1%}")
@@ -199,11 +252,15 @@ def format_report(report):
 def main():
     data = load_dataset()
     print(data["variant"].value_counts().to_string(), "\n")
-    train, test = split(data)
+    train, test = split_by_person(data)
     models = train_models(train)
+    random_train, random_test = split_random(data)
     report = {
-        "main_test": {name: evaluate(m, test) for name, m in models.items()},
-        "detection_by_variant": {n: detection_by_variant(m, test) for n, m in models.items()},
+        "by_person": cross_validate_by_person(data),
+        "unseen_people": sorted(test.loc[test["variant"] == "human", "subject"].unique()),
+        "unseen_test": {name: evaluate(m, test) for name, m in models.items()},
+        "random_split": {name: evaluate(m, random_test)
+                         for name, m in train_models(random_train).items()},
         "hard_test_unseen_attack": hard_test_unseen_attack(train, test),
         "hard_test_fast_typists": hard_test_fast_typists(data),
     }
@@ -219,7 +276,7 @@ def main():
     (RESULTS / "report.txt").write_text(f"{text}\n\nThe rules of the tree:\n{rules}",
                                         encoding="utf-8")
     (RESULTS / "metrics.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    plot_confusion_matrices(report["main_test"], RESULTS / "confusion_matrix.png")
+    plot_confusion_matrices(report["by_person"], RESULTS / "confusion_matrix.png")
     plot_tree_diagram(tree, RESULTS / "decision_tree.png")
     MODEL.parent.mkdir(exist_ok=True)
     joblib.dump({"tree": tree, "feature_names": FEATURE_NAMES,

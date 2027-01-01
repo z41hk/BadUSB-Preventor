@@ -1,5 +1,124 @@
 {
-  "main_test": {
+  "by_person": {
+    "Decision Tree": {
+      "accuracy": 0.9327018943170489,
+      "precision": 0.9486198697405148,
+      "recall": 0.914946654701366,
+      "f1": 0.9314790376611511,
+      "confusion_matrix": [
+        [
+          9534,
+          497
+        ],
+        [
+          853,
+          9176
+        ]
+      ],
+      "caught": {
+        "fixed": 1.0,
+        "bursty": 1.0,
+        "random-delay": 0.7448399641040981
+      },
+      "group_accuracy": [
+        0.9456004011030333,
+        0.9368104312938816,
+        0.9112337011033099,
+        0.9231155778894472,
+        0.9462940461725395
+      ]
+    },
+    "KNN": {
+      "accuracy": 0.9480558325024925,
+      "precision": 0.9437148217636022,
+      "recall": 0.9529364841958321,
+      "f1": 0.9483032347688033,
+      "confusion_matrix": [
+        [
+          9461,
+          570
+        ],
+        [
+          472,
+          9557
+        ]
+      ],
+      "caught": {
+        "fixed": 1.0,
+        "bursty": 1.0,
+        "random-delay": 0.8588094525874963
+      },
+      "group_accuracy": [
+        0.9669089997493105,
+        0.9455867602808425,
+        0.9142427281845537,
+        0.9442211055276382,
+        0.9686512758201701
+      ]
+    }
+  },
+  "unseen_people": [
+    "s002",
+    "s016",
+    "s018",
+    "s019",
+    "s020",
+    "s022",
+    "s025",
+    "s027",
+    "s031",
+    "s035",
+    "s039",
+    "s051",
+    "s053",
+    "s056",
+    "s057"
+  ],
+  "unseen_test": {
+    "Decision Tree": {
+      "accuracy": 0.950929492547312,
+      "precision": 0.9692467173462336,
+      "recall": 0.9322033898305084,
+      "f1": 0.9503642215822463,
+      "confusion_matrix": [
+        [
+          2873,
+          89
+        ],
+        [
+          204,
+          2805
+        ]
+      ],
+      "caught": {
+        "fixed": 1.0,
+        "bursty": 1.0,
+        "random-delay": 0.7966101694915254
+      }
+    },
+    "KNN": {
+      "accuracy": 0.9551163959135823,
+      "precision": 0.9616032334119232,
+      "recall": 0.9488202060485211,
+      "f1": 0.9551689528270324,
+      "confusion_matrix": [
+        [
+          2848,
+          114
+        ],
+        [
+          154,
+          2855
+        ]
+      ],
+      "caught": {
+        "fixed": 1.0,
+        "bursty": 1.0,
+        "random-delay": 0.8464606181455633
+      }
+    }
+  },
+  "random_split": {
     "Decision Tree": {
       "accuracy": 0.9320372216683284,
       "precision": 0.9513888888888888,
@@ -14,7 +133,12 @@
           269,
           2740
         ]
-      ]
+      ],
+      "caught": {
+        "fixed": 1.0,
+        "bursty": 1.0,
+        "random-delay": 0.7318045862412762
+      }
     },
     "KNN": {
       "accuracy": 0.96045197740113,
@@ -30,53 +154,52 @@
           142,
           2867
         ]
-      ]
-    }
-  },
-  "detection_by_variant": {
-    "Decision Tree": {
-      "fixed": 1.0,
-      "bursty": 1.0,
-      "random-delay": 0.7318045862412762
-    },
-    "KNN": {
-      "fixed": 1.0,
-      "bursty": 1.0,
-      "random-delay": 0.8584247258225324
+      ],
+      "caught": {
+        "fixed": 1.0,
+        "bursty": 1.0,
+        "random-delay": 0.8584247258225324
+      }
     }
   },
   "hard_test_unseen_attack": {
     "Decision Tree": {
-      "accuracy": 0.75,
+      "accuracy": 0.7470365699873897,
       "precision": 0.0,
       "recall": 0.0,
       "f1": 0.0,
       "confusion_matrix": [
         [
-          3009,
+          2962,
           0
         ],
         [
           1003,
           0
         ]
-      ]
+      ],
+      "caught": {
+        "random-delay": 0.0
+      }
     },
     "KNN": {
-      "accuracy": 0.75,
+      "accuracy": 0.7470365699873897,
       "precision": 0.0,
       "recall": 0.0,
       "f1": 0.0,
       "confusion_matrix": [
         [
-          3009,
+          2962,
           0
         ],
         [
           1003,
           0
         ]
-      ]
+      ],
+      "caught": {
+        "random-delay": 0.0
+      }
     }
   },
   "hard_test_fast_typists": {
@@ -88,12 +211,12 @@
       "s051"
     ],
     "windows": 1000,
-    "Decision Tree": 0.165,
-    "live_alerts": 0.154,
-    "KNN": 0.142
+    "Decision Tree": 0.274,
+    "live_alerts": 0.153,
+    "KNN": 0.174
   },
   "live_alerts": {
-    "human": 0.004985044865403789,
+    "human": 0.0006752194463200541,
     "fixed": 1.0,
     "bursty": 1.0,
     "random-delay": 0.6011964107676969
