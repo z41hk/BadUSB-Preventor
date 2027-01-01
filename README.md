@@ -162,6 +162,8 @@ Run these on your own PC, after starting `python badusb_guard.py`:
 5. **Lock.** Press "Lock this PC" in the warning, then try `"response": "lock"` in `config.json`.
 6. **Log.** Check that `badusb_guard_log.csv` holds only time, verdict and confidence.
 
+**Tested on Windows.** On 1 January 2027, test 1 was confirmed on a real Windows PC: the script typed into Notepad, the warning window appeared, and the console showed the AUTOMATED lines.
+
 Unit tests: `python -m pytest`
 
 ## Build the exe
