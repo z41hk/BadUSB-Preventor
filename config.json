@@ -1,0 +1,8 @@
+{
+    "response": "popup",
+    "min_confidence": 0.8,
+    "check_whole_burst": true,
+    "alert_cooldown_seconds": 10,
+    "log_file": "badusb_guard_log.csv",
+    "log_human_verdicts": false
+}

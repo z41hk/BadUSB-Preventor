@@ -1,0 +1,101 @@
+{
+  "main_test": {
+    "Decision Tree": {
+      "accuracy": 0.9320372216683284,
+      "precision": 0.9513888888888888,
+      "recall": 0.9106015287470921,
+      "f1": 0.9305484802173544,
+      "confusion_matrix": [
+        [
+          2869,
+          140
+        ],
+        [
+          269,
+          2740
+        ]
+      ]
+    },
+    "KNN": {
+      "accuracy": 0.96045197740113,
+      "precision": 0.9676004049949376,
+      "recall": 0.9528082419408441,
+      "f1": 0.9601473543201607,
+      "confusion_matrix": [
+        [
+          2913,
+          96
+        ],
+        [
+          142,
+          2867
+        ]
+      ]
+    }
+  },
+  "detection_by_variant": {
+    "Decision Tree": {
+      "fixed": 1.0,
+      "bursty": 1.0,
+      "random-delay": 0.7318045862412762
+    },
+    "KNN": {
+      "fixed": 1.0,
+      "bursty": 1.0,
+      "random-delay": 0.8584247258225324
+    }
+  },
+  "hard_test_unseen_attack": {
+    "Decision Tree": {
+      "accuracy": 0.75,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "confusion_matrix": [
+        [
+          3009,
+          0
+        ],
+        [
+          1003,
+          0
+        ]
+      ]
+    },
+    "KNN": {
+      "accuracy": 0.75,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "confusion_matrix": [
+        [
+          3009,
+          0
+        ],
+        [
+          1003,
+          0
+        ]
+      ]
+    }
+  },
+  "hard_test_fast_typists": {
+    "typists": [
+      "s055",
+      "s013",
+      "s011",
+      "s057",
+      "s051"
+    ],
+    "windows": 1000,
+    "Decision Tree": 0.165,
+    "live_alerts": 0.154,
+    "KNN": 0.142
+  },
+  "live_alerts": {
+    "human": 0.004985044865403789,
+    "fixed": 1.0,
+    "bursty": 1.0,
+    "random-delay": 0.6011964107676969
+  }
+}

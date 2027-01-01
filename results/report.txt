@@ -1,0 +1,44 @@
+Decision Tree on the 30% test set
+  accuracy 0.9320   precision 0.9514   recall 0.9106   F1 0.9305
+  human windows:     2869 correct, 140 false alarms
+  automated windows: 2740 caught, 269 missed
+  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 73.2%
+
+KNN on the 30% test set
+  accuracy 0.9605   precision 0.9676   recall 0.9528   F1 0.9601
+  human windows:     2913 correct, 96 false alarms
+  automated windows: 2867 caught, 142 missed
+  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 85.8%
+
+Hard test (a): trained without random-delay, then tested on it
+  Decision Tree: 0.0% of random-delay windows caught
+  KNN: 0.0% of random-delay windows caught
+
+Hard test (b): the 5 fastest typists (s055, s013, s011, s057, s051), left out of training, 1000 windows
+  Decision Tree: 16.5% false alarms
+  KNN: 14.2% false alarms
+
+The live program (tree, alerts only from 80% confidence)
+  alert on human windows: 0.5%
+  alert on fixed windows: 100.0%
+  alert on bursty windows: 100.0%
+  alert on random-delay windows: 60.1%
+  alert on the fastest typists: 15.4%
+
+The rules of the tree:
+|--- mean_hold_ms <= 24.6
+|   |--- class: AUTOMATED
+|--- mean_hold_ms >  24.6
+|   |--- max_delay_ms <= 438.6
+|   |   |--- min_delay_ms <= 97.5
+|   |   |   |--- std_delay_ms <= 41.0
+|   |   |   |   |--- class: AUTOMATED
+|   |   |   |--- std_delay_ms >  41.0
+|   |   |   |   |--- class: HUMAN
+|   |   |--- min_delay_ms >  97.5
+|   |   |   |--- max_delay_ms <= 284.8
+|   |   |   |   |--- class: AUTOMATED
+|   |   |   |--- max_delay_ms >  284.8
+|   |   |   |   |--- class: AUTOMATED
+|   |--- max_delay_ms >  438.6
+|   |   |--- class: HUMAN
