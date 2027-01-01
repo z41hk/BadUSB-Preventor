@@ -34,7 +34,16 @@ jobs:
           --exclude-module pandas --exclude-module matplotlib
           badusb_guard.py
 
+      - name: Check that the warning window's files are in the exe
+        # Only lists the files inside the exe. No window is opened.
+        run: |
+          $files = pyi-archive_viewer --list --brief dist/badusb-guard.exe
+          foreach ($name in "_tcl_data.+init\.tcl", "_tk_data.+tk\.tcl", "_tk_data.+icons\.tcl") {
+            if (-not ($files -match $name)) { throw "Missing in the exe: $name" }
+          }
+
       - name: Check that the exe starts
+        # --simulate without --popup never loads tkinter, so no window is opened.
         run: dist/badusb-guard.exe --simulate --samples 1 --seed 1
 
       - name: Put the exe and config together
