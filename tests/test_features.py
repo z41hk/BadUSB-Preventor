@@ -19,6 +19,13 @@ def test_known_values():
     assert f["mean_hold_ms"] == pytest.approx(60)
     assert f["keys_per_second"] == pytest.approx(5)
     assert f["burst_length"] == 1
+    assert f["delay_cv"] == pytest.approx(0.408, abs=0.001)
+
+
+def test_delay_cv_does_not_depend_on_typing_speed():
+    slow = named([0.1, 0.2, 0.3], [0.05])
+    fast = named([0.05, 0.1, 0.15], [0.05])
+    assert slow["delay_cv"] == pytest.approx(fast["delay_cv"])
 
 
 def test_burst_length_counts_the_longest_fast_run():

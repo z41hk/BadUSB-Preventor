@@ -1,0 +1,37 @@
+Decision tree designs, tested by person on the training people only
+
+features                    depth  accuracy  false alarms  random-delay caught
+original 7 features             3     93.6%          3.8%                73.1%
+original 7 features             4     93.9%          4.1%                75.6%
+original 7 features             5     94.0%          4.4%                77.3%
++ delay_cv                      3     94.7%          4.5%                81.9%
++ delay_cv                      4     94.7%          4.8%                82.5%
++ delay_cv                      5     94.9%          4.9%                83.8%
++ hold_std_ms                   3     93.9%          3.9%                75.1%
++ hold_std_ms                   4     93.8%          4.2%                75.5%
++ hold_std_ms                   5     94.0%          4.5%                77.6%
++ delay_autocorrelation         3     93.5%          4.4%                74.0%
++ delay_autocorrelation         4     93.7%          5.9%                80.0%
++ delay_autocorrelation         5     93.7%          5.5%                79.0%
++ delay_skew                    3     95.0%          7.1%                91.4%
++ delay_skew                    4     94.9%          5.0%                84.4%
++ delay_skew                    5     95.2%          5.2%                87.1%
++ delay_cv, hold_std_ms         3     94.7%          4.9%                83.2%
++ delay_cv, hold_std_ms         4     94.9%          4.9%                84.0%
++ delay_cv, hold_std_ms         5     94.8%          5.2%                84.7%
++ delay_cv, delay_skew          3     95.3%          5.2%                87.6%
++ delay_cv, delay_skew          4     95.1%          5.1%                85.9%
++ delay_cv, delay_skew          5     95.1%          5.2%                86.4%
++ all four                      3     95.3%          5.2%                87.6%
++ all four                      4     95.1%          5.3%                86.7%
++ all four                      5     95.2%          5.3%                86.8%
+
+Why delay_autocorrelation is not used: the human value is 0.13 as typed,
+but -0.06 when the same delays are shuffled. It measures the order of the keys
+in the CMU password, not something that people do in all typing.
+
+Why delay_skew is not used: it mostly recognises our own generator. Share caught
+of a new attacker whose delays lean to the short side, like human ones (depth 3):
+  original 7 features       16.4%
+  + delay_cv                19.6%
+  + delay_cv, delay_skew    17.2%

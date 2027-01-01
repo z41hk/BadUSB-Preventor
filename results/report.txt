@@ -1,73 +1,74 @@
 TEST BY PERSON, 5 groups: all people, each tested by a model that never saw them
 
 Decision Tree
-  accuracy 0.9357   precision 0.9502   recall 0.9196   F1 0.9347
-  human windows:     9548 correct, 483 false alarms
-  automated windows: 9223 caught, 806 missed
-  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 75.9%
-  accuracy of each group of people: 94.0%, 94.6%, 95.4%, 91.7%, 92.2%
+  accuracy 0.9534   precision 0.9662   recall 0.9398   F1 0.9528
+  human windows:     9701 correct, 330 false alarms
+  automated windows: 9425 caught, 604 missed
+  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 81.9%
+  accuracy of each group of people: 96.2%, 95.8%, 95.9%, 95.4%, 93.5%
 
 KNN
-  accuracy 0.9596   precision 0.9616   recall 0.9573   F1 0.9595
-  human windows:     9648 correct, 383 false alarms
-  automated windows: 9601 caught, 428 missed
-  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 87.2%
-  accuracy of each group of people: 95.2%, 96.2%, 96.6%, 95.7%, 96.1%
+  accuracy 0.9597   precision 0.9608   recall 0.9585   F1 0.9597
+  human windows:     9639 correct, 392 false alarms
+  automated windows: 9613 caught, 416 missed
+  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 87.6%
+  accuracy of each group of people: 95.3%, 96.3%, 96.5%, 95.7%, 96.0%
 
 THE SAVED MODEL on the 15 people kept out of its training
 
 Decision Tree
-  accuracy 0.9573   precision 0.9986   recall 0.9166   F1 0.9558
-  human windows:     2958 correct, 4 false alarms
-  automated windows: 2758 caught, 251 missed
-  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 75.0%
+  accuracy 0.9667   precision 0.9923   recall 0.9412   F1 0.9661
+  human windows:     2940 correct, 22 false alarms
+  automated windows: 2832 caught, 177 missed
+  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 82.4%
 
 KNN
-  accuracy 0.9707   precision 0.9846   recall 0.9568   F1 0.9705
+  accuracy 0.9710   precision 0.9846   recall 0.9575   F1 0.9709
   human windows:     2917 correct, 45 false alarms
-  automated windows: 2879 caught, 130 missed
-  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 87.0%
+  automated windows: 2881 caught, 128 missed
+  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 87.2%
 
 RANDOM SPLIT, for comparison: the same people are in training and test
 
 Decision Tree
-  accuracy 0.9565   precision 0.9918   recall 0.9206   F1 0.9548
-  human windows:     2986 correct, 23 false alarms
-  automated windows: 2770 caught, 239 missed
-  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 76.2%
+  accuracy 0.9608   precision 0.9836   recall 0.9372   F1 0.9598
+  human windows:     2962 correct, 47 false alarms
+  automated windows: 2820 caught, 189 missed
+  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 81.2%
 
 KNN
-  accuracy 0.9759   precision 0.9921   recall 0.9595   F1 0.9755
-  human windows:     2986 correct, 23 false alarms
-  automated windows: 2887 caught, 122 missed
-  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 87.8%
+  accuracy 0.9764   precision 0.9918   recall 0.9608   F1 0.9760
+  human windows:     2985 correct, 24 false alarms
+  automated windows: 2891 caught, 118 missed
+  caught by variant: fixed 100.0%, bursty 100.0%, random-delay 88.2%
 
 Hard test (a): trained without random-delay, then tested on it
-  Decision Tree: 0.5% of random-delay windows caught
-  KNN: 4.4% of random-delay windows caught
+  Decision Tree: 52.5% of random-delay windows caught
+  KNN: 2.3% of random-delay windows caught
+  The tree with 10 other random seeds: from 0.5% to 52.5%
 
 Hard test (b): the 5 fastest typists (s055, s013, s011, s057, s051), left out of training, 1000 windows
-  Decision Tree: 16.1% false alarms
-  KNN: 10.8% false alarms
+  Decision Tree: 14.7% false alarms
+  KNN: 9.2% false alarms
 
 The live program (tree, alerts only from 80% confidence)
   alert on human windows: 0.1%
   alert on fixed windows: 100.0%
   alert on bursty windows: 100.0%
-  alert on random-delay windows: 75.0%
-  alert on the fastest typists: 16.1%
+  alert on random-delay windows: 77.1%
+  alert on the fastest typists: 12.8%
 
 The rules of the tree:
-|--- mean_hold_ms <= 41.0
+|--- mean_hold_ms <= 41.00
 |   |--- class: AUTOMATED
-|--- mean_hold_ms >  41.0
-|   |--- std_delay_ms <= 41.4
-|   |   |--- class: AUTOMATED
-|   |--- std_delay_ms >  41.4
-|   |   |--- min_delay_ms <= 135.6
+|--- mean_hold_ms >  41.00
+|   |--- delay_cv <= 0.30
+|   |   |--- delay_cv <= 0.27
+|   |   |   |--- class: AUTOMATED
+|   |   |--- delay_cv >  0.27
+|   |   |   |--- class: AUTOMATED
+|   |--- delay_cv >  0.30
+|   |   |--- max_delay_ms <= 186.95
+|   |   |   |--- class: AUTOMATED
+|   |   |--- max_delay_ms >  186.95
 |   |   |   |--- class: HUMAN
-|   |   |--- min_delay_ms >  135.6
-|   |   |   |--- std_delay_ms <= 73.5
-|   |   |   |   |--- class: AUTOMATED
-|   |   |   |--- std_delay_ms >  73.5
-|   |   |   |   |--- class: HUMAN

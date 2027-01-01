@@ -34,14 +34,14 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
 MODEL = ROOT / "models" / "badusb_model.joblib"
 SEED = 42
-MAX_DEPTH = 4
+MAX_DEPTH = 3       # chosen with training/compare_features.py
 PRUNING = 0.002     # removes tree branches that hardly change the answer
 FASTEST_TYPISTS = 5
 TEST_SHARE = 0.3
 ALERT_CONFIDENCE = Config().min_confidence  # the live program's default
 
 
-def load_windows(csv_path, label):
+def load_windows(csv_path, label, extract=extract_features, names=FEATURE_NAMES):
     """Join each pair of repetitions into one window and extract its features.
 
     The time between two repetitions is not in the file, so only the delays
@@ -60,30 +60,30 @@ def load_windows(csv_path, label):
             if window_delays.max() > BURST_GAP_S:
                 continue
             # Live, the last key of a window is still down when the window is checked.
-            features = extract_features(window_delays, holds[i:i + 2].ravel()[:WINDOW_DELAYS])
+            features = extract(window_delays, holds[i:i + 2].ravel()[:WINDOW_DELAYS])
             rows.append([subject, *features])
-    windows = pd.DataFrame(rows, columns=["subject", *FEATURE_NAMES])
+    windows = pd.DataFrame(rows, columns=["subject", *names])
     windows["label"] = label
     return windows
 
 
-def load_dataset():
+def load_dataset(**options):
     if not HUMAN_CSV.exists():
         sys.exit("The CMU dataset is missing. Run: python -m training.download_data")
-    human = load_windows(HUMAN_CSV, HUMAN)
+    human = load_windows(HUMAN_CSV, HUMAN, **options)
     human["variant"] = "human"
     # Same number of automated and human windows, split over the 3 variants.
     write_csv(AUTOMATED_CSV, len(human) // len(VARIANTS), SEED)
-    automated = load_windows(AUTOMATED_CSV, AUTOMATED)
+    automated = load_windows(AUTOMATED_CSV, AUTOMATED, **options)
     automated["variant"] = automated["subject"].str.rsplit("_", n=1).str[0]
     return pd.concat([human, automated], ignore_index=True)
 
 
-def train_models(train):
+def train_models(train, seed=SEED):
     """Fit both models. KNN measures distance, so it needs scaled features."""
     x, y = train[FEATURE_NAMES].to_numpy(), train["label"].to_numpy()
     tree = DecisionTreeClassifier(max_depth=MAX_DEPTH, min_samples_leaf=20,
-                                  ccp_alpha=PRUNING, random_state=SEED)
+                                  ccp_alpha=PRUNING, random_state=seed)
     knn = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=5))
     return {"Decision Tree": tree.fit(x, y), "KNN": knn.fit(x, y)}
 
@@ -156,10 +156,19 @@ def alert_rate(model, windows):
 
 
 def hard_test_unseen_attack(train, test):
-    """(a) Train without random-delay, then see if it is caught anyway."""
-    models = train_models(train[train["variant"] != "random-delay"])
+    """(a) Train without random-delay, then see if it is caught anyway.
+
+    Several first questions separate the simple scripts perfectly, and the seed
+    decides which one the tree picks. So the tree is also tried with 10 seeds.
+    """
+    train = train[train["variant"] != "random-delay"]
+    models = train_models(train)
     subset = test[test["variant"].isin(["human", "random-delay"])]
-    return {name: evaluate(model, subset) for name, model in models.items()}
+    results = {name: evaluate(model, subset) for name, model in models.items()}
+    results["Decision Tree"]["caught_with_10_seeds"] = [
+        evaluate(train_models(train, seed)["Decision Tree"], subset)["recall"]
+        for seed in range(10)]
+    return results
 
 
 def hard_test_fast_typists(data):
@@ -240,6 +249,8 @@ def format_report(report):
     lines.append("Hard test (a): trained without random-delay, then tested on it")
     lines += [f"  {name}: {m['recall']:.1%} of random-delay windows caught"
               for name, m in report["hard_test_unseen_attack"].items()]
+    seeds = report["hard_test_unseen_attack"]["Decision Tree"]["caught_with_10_seeds"]
+    lines.append(f"  The tree with 10 other random seeds: from {min(seeds):.1%} to {max(seeds):.1%}")
     b = report["hard_test_fast_typists"]
     lines += ["", f"Hard test (b): the {len(b['typists'])} fastest typists "
                   f"({', '.join(b['typists'])}), left out of training, {b['windows']} windows"]
@@ -270,7 +281,7 @@ def main():
                              for kind in ("human", *VARIANTS)}
     text = format_report(report)
     rules = export_text(tree, feature_names=FEATURE_NAMES, class_names=["HUMAN", "AUTOMATED"],
-                        decimals=1)
+                        decimals=2)
     print(text, "\n\nThe rules of the tree:\n", rules, sep="")
 
     RESULTS.mkdir(exist_ok=True)

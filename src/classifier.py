@@ -21,6 +21,7 @@ PHRASES = {
     "mean_hold_ms": ("keys released too quickly", "key-hold time looks human"),
     "keys_per_second": ("typing speed low", "typing speed too high"),
     "burst_length": ("no long fast runs", "too many keys in one fast run"),
+    "delay_cv": ("rhythm too even for a human", "uneven rhythm, like a human"),
 }
 
 
@@ -67,7 +68,7 @@ class Classifier:
             child = (nodes.children_left if went_left else nodes.children_right)[node]
             name = FEATURE_NAMES[index]
             sign = "<=" if went_left else ">"
-            path.append(f"{name} = {features[index]:.1f} {sign} {limit:.1f}")
+            path.append(f"{name} = {features[index]:.2f} {sign} {limit:.2f}")
             steps.append((node, child, PHRASES[name][0 if went_left else 1]))
             node = child
 

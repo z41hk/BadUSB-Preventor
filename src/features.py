@@ -1,4 +1,4 @@
-"""Turn key timings into the 7 numbers the AI model looks at.
+"""Turn key timings into the 8 numbers the AI model looks at.
 
 Training and live monitoring both call extract_features(), so they can never
 calculate a feature in two different ways.
@@ -26,6 +26,7 @@ FEATURE_NAMES = [
     "mean_hold_ms",
     "keys_per_second",
     "burst_length",
+    "delay_cv",
 ]
 
 
@@ -64,4 +65,7 @@ def extract_features(delays_s, holds_s):
         holds.mean() * 1000,
         delays.size / total_s,
         longest_fast_run(delays),
+        # Coefficient of variation: variation compared with the average delay.
+        # It asks "how uneven is the rhythm?", whatever the typing speed is.
+        delays.std() / max(delays.mean(), 1e-6),
     ])
