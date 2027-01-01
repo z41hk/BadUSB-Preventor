@@ -6,6 +6,22 @@ A BadUSB or Rubber Ducky device looks like a USB stick, but tells the computer i
 
 University project for BAXI 1113 Artificial Intelligence, Cluster 2: AI for Cybersecurity.
 
+## Demo
+
+Screenshots from a real Windows PC, cropped to the relevant part. The typing comes from `tools/type_like_script.py`, which types one harmless sentence at machine speed.
+
+**1. Start the program.**
+
+![BadUSB Guard starting in PowerShell](docs/demo-1-start.png)
+
+**2. A script types into Notepad, and the warning appears.**
+
+![Warning window with the reason "keys released too quickly" and 100% confidence](docs/demo-2-warning.png)
+
+**3. The console shows each detection.** This run was before a small fix to a console error that appeared when the warning was closed.
+
+![Console with three AUTOMATED lines](docs/demo-3-console.png)
+
 ## Privacy
 
 - The program uses **only the times** at which keys are pressed and released. It never records which keys they were. The two functions that receive keyboard events (`on_press` and `on_release` in `src/monitor.py`) ignore the key and keep the time.
