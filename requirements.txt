@@ -1,0 +1,19 @@
+# Versions are pinned because a saved scikit-learn model should be loaded
+# with the same scikit-learn version that trained it. Use Python 3.13.
+
+# Needed to run the monitor
+numpy==2.6.0
+scikit-learn==1.10.0
+joblib==1.6.0
+pynput==1.8.2
+
+# Needed to train and to open the notebook
+pandas==3.1.2
+matplotlib==3.11.2
+nbformat==5.11.1
+nbconvert==7.18.0
+ipykernel==7.4.0
+
+# Needed to test and to build the exe
+pytest==9.2.0
+pyinstaller==6.22.3

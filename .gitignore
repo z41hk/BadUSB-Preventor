@@ -1,0 +1,21 @@
+# Dataset: downloaded by training/download_data.py, never committed
+data/*
+!data/.gitkeep
+DSL-StrongPasswordData.*
+
+# Build output: the .exe is built by GitHub Actions, never committed
+build/
+dist/
+*.exe
+*.spec
+
+# Written by the program while it runs
+badusb_guard_log.csv
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
