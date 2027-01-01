@@ -1,0 +1,67 @@
+name: Build and test
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Build the exe
+        run: >
+          pyinstaller --onefile --console --name badusb-guard
+          --add-data "models/badusb_model.joblib:models"
+          --exclude-module pandas --exclude-module matplotlib
+          badusb_guard.py
+
+      - name: Check that the exe starts
+        run: dist/badusb-guard.exe --simulate --samples 1 --seed 1
+
+      - name: Put the exe and config together
+        run: Copy-Item config.json, README.md, LICENSE dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: badusb-guard-windows
+          path: dist/
+
+  release:
+    # Only runs for version tags such as v1.0.0
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: badusb-guard-windows
+          path: badusb-guard
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -r badusb-guard-windows.zip badusb-guard
+          gh release create "$GITHUB_REF_NAME" badusb-guard-windows.zip badusb-guard/badusb-guard.exe \
+            --repo "$GITHUB_REPOSITORY" --title "BadUSB Guard $GITHUB_REF_NAME" --generate-notes
