@@ -1,0 +1,76 @@
+"""What happens after a detection: log it, show a popup, lock the PC."""
+import csv
+import ctypes
+import sys
+from datetime import datetime
+from pathlib import Path
+
+
+def log_detection(path, verdict):
+    """Append time, verdict and confidence. No timings or keys are written."""
+    path = Path(path)
+    is_new = not path.exists()
+    with path.open("a", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        if is_new:
+            writer.writerow(["timestamp", "verdict", "confidence"])
+        writer.writerow([datetime.now().isoformat(timespec="seconds"),
+                         verdict.label, f"{verdict.confidence:.2f}"])
+
+
+def lock_workstation():
+    """Lock Windows, like pressing Win+L. Returns True if it worked."""
+    if sys.platform != "win32":
+        print("Lock is only available on Windows.")
+        return False
+    return bool(ctypes.windll.user32.LockWorkStation())
+
+
+def show_popup(verdict, tick=None):
+    """Show the warning window and wait until the user closes it.
+
+    tick is called about 10 times a second while the window is open, so the
+    monitor keeps checking new typing behind it.
+    """
+    import tkinter as tk
+
+    root = tk.Tk()
+    root.title("BadUSB Guard")
+    root.attributes("-topmost", True)
+    root.resizable(False, False)
+    tk.Label(root, text="Warning: automated typing detected",
+             font=("Segoe UI", 15, "bold"), fg="#b00020").pack(padx=28, pady=(22, 8))
+    tk.Label(root, justify="left", wraplength=420, font=("Segoe UI", 10), text=(
+        f"Reason: {verdict.reason}\n"
+        f"Confidence: {verdict.confidence:.0%}\n\n"
+        "A USB device may be pretending to be a keyboard. Unplug any USB device "
+        "you do not trust, then check what was typed."
+    )).pack(padx=28, pady=4)
+    buttons = tk.Frame(root)
+    buttons.pack(pady=(12, 22))
+
+    def lock_and_close():
+        lock_workstation()
+        root.destroy()
+
+    # Mouse only: takefocus=0 stops the fake keyboard from pressing the buttons.
+    tk.Button(buttons, text="Lock this PC", takefocus=0, width=16,
+              command=lock_and_close).pack(side="left", padx=6)
+    tk.Button(buttons, text="Ignore", takefocus=0, width=16,
+              command=root.destroy).pack(side="left", padx=6)
+
+    def run_tick():
+        tick()
+        root.after(100, run_tick)
+
+    if tick:
+        root.after(100, run_tick)
+    root.mainloop()
+
+
+def respond(verdict, response, tick=None):
+    """Carry out the response chosen in config.json."""
+    if response in ("lock", "popup_and_lock"):
+        lock_workstation()
+    if response in ("popup", "popup_and_lock"):
+        show_popup(verdict, tick)
