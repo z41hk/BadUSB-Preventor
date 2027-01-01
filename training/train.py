@@ -22,7 +22,7 @@ from sklearn.tree import DecisionTreeClassifier, export_text, plot_tree
 
 from src.classifier import AUTOMATED, HUMAN
 from src.config import Config
-from src.features import BURST_GAP_S, FEATURE_NAMES, WINDOW_KEYS, extract_features
+from src.features import BURST_GAP_S, FEATURE_NAMES, WINDOW_DELAYS, extract_features
 from training.data_generator import DEFAULT_OUTPUT as AUTOMATED_CSV
 from training.data_generator import VARIANTS, write_csv
 from training.download_data import OUTPUT as HUMAN_CSV
@@ -59,7 +59,8 @@ def load_windows(csv_path, label):
             # A live burst ends at a pause this long, so such a window cannot happen.
             if window_delays.max() > BURST_GAP_S:
                 continue
-            features = extract_features(window_delays, holds[i:i + 2].ravel()[:WINDOW_KEYS])
+            # Live, the last key of a window is still down when the window is checked.
+            features = extract_features(window_delays, holds[i:i + 2].ravel()[:WINDOW_DELAYS])
             rows.append([subject, *features])
     windows = pd.DataFrame(rows, columns=["subject", *FEATURE_NAMES])
     windows["label"] = label

@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from src.features import (FEATURE_NAMES, WINDOW_DELAYS, WINDOW_KEYS, extract_features,
-                          longest_fast_run)
+from src.features import (BURST_GAP_S, FEATURE_NAMES, WINDOW_DELAYS, WINDOW_KEYS,
+                          extract_features, longest_fast_run)
 from training.data_generator import N_DELAYS, VARIANTS, generate_window, write_csv
 
 
@@ -50,6 +50,17 @@ def test_generator_is_repeatable_and_positive(variant):
     assert np.array_equal(delays, again)
 
 
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_generator_changes_its_settings_for_every_window(variant):
+    """No single longest or shortest delay may be shared by all windows."""
+    rng = np.random.default_rng(2)
+    windows = [generate_window(variant, rng)[0] for _ in range(200)]
+    for limit in (np.min, np.max):
+        limits = [limit(delays) for delays in windows]
+        assert np.percentile(limits, 90) > 1.5 * np.percentile(limits, 10)
+    assert max(delays.max() for delays in windows) < BURST_GAP_S
+
+
 def test_generator_rejects_unknown_variant():
     with pytest.raises(ValueError):
         generate_window("other", np.random.default_rng(1))
@@ -66,7 +77,6 @@ def test_csv_features_match_live_features(tmp_path):
     rng = np.random.default_rng(5)
     for i, variant in enumerate(VARIANTS):
         live = extract_features(*replay(*generate_window(variant, rng)))
-        # The CSV stores 4 decimals. The live window ends at the last press, so
-        # it misses the last key's release and the mean hold differs slightly.
+        # Small differences are allowed because the CSV stores only 4 decimals.
         for name, a, b in zip(FEATURE_NAMES, from_csv.loc[i, FEATURE_NAMES], live):
             assert a == pytest.approx(b, rel=0.1, abs=0.2), (variant, name)

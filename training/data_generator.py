@@ -1,9 +1,12 @@
 """Create synthetic AUTOMATED typing: timing numbers only, no commands.
 
 Three kinds of typing script are imitated:
-  fixed         the same tiny delay between all keys (about 5-20 ms)
+  fixed         the same tiny delay between all keys (about 3-30 ms)
   bursty        very fast runs of keys with pauses between them
   random-delay  a smart attacker who uses random delays near human speed
+
+Every window draws its own speed, range, noise and pauses, so there is no single
+limit, such as one longest delay, that the model could memorise.
 
 The output CSV has the same H, DD and UD columns as the CMU dataset, so the
 same code reads both files.
@@ -27,32 +30,57 @@ N_DELAYS = DELAYS_PER_ROW * ROWS_PER_WINDOW
 N_HOLDS = len(KEYS) * ROWS_PER_WINDOW
 
 
-def device_holds(rng):
-    """A script usually releases each key within a few milliseconds."""
-    return np.clip(rng.normal(rng.uniform(0.001, 0.010), 0.0005, N_HOLDS), 0.0002, None)
+def log_uniform(rng, low, high):
+    """Random number that is as likely to be small as it is to be large."""
+    return np.exp(rng.uniform(np.log(low), np.log(high)))
+
+
+def device_holds(rng, longest_s=0.025):
+    """A script usually releases each key within a few milliseconds.
+
+    Now and then the computer is busy and a release is noticed late.
+    """
+    holds = rng.normal(rng.uniform(0.001, longest_s), 0.0005, N_HOLDS)
+    late = rng.random(N_HOLDS) < rng.uniform(0, 0.1)
+    return holds + late * rng.uniform(0.005, 0.030, N_HOLDS)
+
+
+def human_like_holds(rng):
+    """Key-hold times of an attacker who also fakes how long keys are held."""
+    shortest = rng.uniform(0.03, 0.11)
+    return rng.uniform(shortest, shortest + rng.uniform(0.01, 0.12), N_HOLDS)
 
 
 def generate_window(variant, rng):
     """Return (delays, holds) in seconds for one automated typing window."""
-    holds = device_holds(rng)
     if variant == "fixed":
+        delay = log_uniform(rng, 0.003, 0.030)
         # The small noise stands for USB and operating system timing.
-        noise = rng.uniform(0, 0.001)
-        delays = rng.normal(rng.uniform(0.005, 0.020), noise, N_DELAYS)
+        delays = rng.normal(delay, delay * rng.uniform(0, 0.1), N_DELAYS)
+        holds = device_holds(rng, longest_s=delay)
     elif variant == "bursty":
-        delays = rng.normal(rng.uniform(0.003, 0.015), 0.001, N_DELAYS)
-        position = rng.integers(3, 12)
+        delay = log_uniform(rng, 0.002, 0.030)
+        delays = rng.normal(delay, delay * rng.uniform(0, 0.3), N_DELAYS)
+        holds = device_holds(rng, longest_s=delay)
+        shortest_pause = rng.uniform(0.1, 0.6)
+        longest_pause = shortest_pause + rng.uniform(0.05, 1.2)
+        position = rng.integers(1, 12)
         while position < N_DELAYS:
-            delays[position] = rng.uniform(0.2, 1.5)
-            position += rng.integers(4, 12)
+            delays[position] = rng.uniform(shortest_pause, longest_pause)
+            position += rng.integers(3, 14)
     elif variant == "random-delay":
-        delays = rng.uniform(rng.uniform(0.04, 0.12), rng.uniform(0.18, 0.45), N_DELAYS)
+        shortest = rng.uniform(0.02, 0.15)
+        width = log_uniform(rng, 0.05, 0.9)
+        if rng.random() < 0.5:  # every delay in the range is equally likely
+            delays = rng.uniform(shortest, shortest + width, N_DELAYS)
+        else:                   # delays in the middle of the range are more likely
+            delays = rng.normal(shortest + width / 2, width / 5, N_DELAYS)
         # Half of these attackers also fake human-like key-hold times.
-        if rng.random() < 0.5:
-            holds = rng.uniform(rng.uniform(0.03, 0.07), rng.uniform(0.10, 0.16), N_HOLDS)
+        holds = human_like_holds(rng) if rng.random() < 0.5 else device_holds(rng)
     else:
         raise ValueError(f"unknown variant: {variant}")
-    return np.clip(delays, 0.001, None), holds
+    # Stay below the 2-second pause that would end a typing burst.
+    return np.clip(delays, 0.001, 1.9), np.clip(holds, 0.0002, None)
 
 
 def generate_demo_human(rng):
