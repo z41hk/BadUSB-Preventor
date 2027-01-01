@@ -49,22 +49,33 @@ def show_popup(verdict, tick=None):
     buttons = tk.Frame(root)
     buttons.pack(pady=(12, 22))
 
+    timer = None
+
+    def close():
+        # Stop the timer first, or it fires after the window is gone.
+        if timer is not None:
+            root.after_cancel(timer)
+        root.destroy()
+
     def lock_and_close():
         lock_workstation()
-        root.destroy()
+        close()
 
     # Mouse only: takefocus=0 stops the fake keyboard from pressing the buttons.
     tk.Button(buttons, text="Lock this PC", takefocus=0, width=16,
               command=lock_and_close).pack(side="left", padx=6)
     tk.Button(buttons, text="Ignore", takefocus=0, width=16,
-              command=root.destroy).pack(side="left", padx=6)
+              command=close).pack(side="left", padx=6)
+
+    root.protocol("WM_DELETE_WINDOW", close)  # the X button
 
     def run_tick():
+        nonlocal timer
         tick()
-        root.after(100, run_tick)
+        timer = root.after(100, run_tick)
 
     if tick:
-        root.after(100, run_tick)
+        timer = root.after(100, run_tick)
     root.mainloop()
 
 
