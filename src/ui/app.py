@@ -4,6 +4,7 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
+from src.alert import lock_workstation
 from src.classifier import Classifier, resource_path
 from src.service import startup
 from src.service.guard import Guard
@@ -104,6 +105,13 @@ class App:
         self.guard.pause()
         self.refresh()
 
+    def lock_pc(self):
+        if not lock_workstation():
+            self.notice("Windows did not lock the PC.")
+
+    def tray_works(self):
+        return bool(self.tray and self.tray.works())
+
     def notice(self, text, good=False):
         colour = "#dff3e6" if good else "#fff4d6"
         self.notice_bar["bg"] = self.notice_text["bg"] = colour
@@ -149,6 +157,10 @@ class App:
             self.pages["History"].outdated = True
         elif kind == "alert":
             self.warn(value)
+        elif kind == "released":
+            self.released(value)
+        elif kind == "unblock":
+            self.guard.unblock_now()
         elif kind == "notice":
             self.notice(value)
         elif kind == "self_check":
@@ -172,6 +184,8 @@ class App:
         self.page.refresh(status)
         if self.page is not self.pages["Dashboard"]:
             self.pages["Dashboard"].refresh(status)  # its button also serves the tray
+        if self.warning:
+            self.warning.refresh()
         if self.tray:
             self.tray.show(status)
 
@@ -180,20 +194,37 @@ class App:
             self.tray.notify(title, text)
 
     def warn(self, activity):
+        """Show a fresh popup. If that fails, the tray and the main window still tell."""
+        self.close_warning()
+        demo, blocked = self.guard.alerts.demo, self.guard.alerts.blocked
         try:
             self.warning = WarningWindow(
-                self.root, activity, self.guard.settings.response, self.warning_closed,
+                self.root, activity, self.guard, self.warning_closed,
                 lambda: self.notice("Windows did not lock the PC."))
-        except tk.TclError:
-            self.guard.warning_closed()  # or no later detection would warn either
-            raise
-        finally:
-            self.notify("Automated typing detected", f"{activity.reason.capitalize()} "
-                                                     f"({activity.confidence:.0%} confidence).")
+        except Exception as error:  # a detection must never pass in silence
+            self.warning = None
+            self.guard.popup_failed(error)
+            self.notice("Automated typing was detected, but the warning window could not be "
+                        "shown." + (" The keyboard is blocked. Lock the PC and unlock it "
+                                    "again." if blocked else ""))
+            self.show_window()
+        if not demo:
+            self.notify("Keyboard blocked" if blocked else "Automated typing detected",
+                        f"{activity.reason.capitalize()} ({activity.confidence:.0%} confidence)."
+                        + (" Lock the PC and unlock it again to type." if blocked else ""))
 
     def warning_closed(self):
         self.warning = None
-        self.guard.warning_closed()
+
+    def close_warning(self):
+        if self.warning is not None:
+            window, self.warning = self.warning.window, None
+            window.destroy()
+
+    def released(self, text):
+        self.close_warning()
+        self.notice(text, good=True)
+        self.notify("Keyboard unblocked", text)
 
     # --- window and tray ---------------------------------------------------------------------
 
@@ -209,7 +240,7 @@ class App:
             self.root.after(5000, lambda: None if self.tray.works() else self.show_window())
 
     def close_window(self):
-        if not (self.guard.settings.close_to_tray and self.tray and self.tray.works()):
+        if not (self.guard.settings.close_to_tray and self.tray_works()):
             self.quit()
             return
         self.pages["Test"].cancel()
@@ -220,9 +251,9 @@ class App:
                         "Right-click the shield near the clock to quit.")
 
     def quit(self):
+        self.guard.close()  # first, because it gives the keyboard back
         self.pages["Test"].cancel()
         self.repeater.stop()
-        self.guard.close()
         if self.tray:
             self.tray.stop()
         self.instance.close()
@@ -232,6 +263,7 @@ class App:
 
     def unexpected(self, kind, error, trace):
         """Instead of a traceback nobody sees, because the exe has no console."""
+        self.guard.store.log_error("The window had a problem", error)
         self.notice(f"Something went wrong ({kind.__name__}). If it happens again, please "
                     "restart BadUSB Guard.")
 

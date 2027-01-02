@@ -25,8 +25,10 @@ class Tray:
         item = pystray.MenuItem
         self.icon = pystray.Icon("badusb-guard", self.draw("starting"), "BadUSB Guard", (
             item("Open BadUSB Guard", self.send("open"), default=True),
+            item("Unblock keyboard now", self.send("unblock"),
+                 enabled=lambda _item: self.state == "blocked"),
             item(lambda _item: "Stop protection" if self.running else "Start protection",
-                 self.send("toggle")),
+                 self.send("toggle"), enabled=lambda _item: self.state != "blocked"),
             item("Pause for 15 minutes", self.send("pause"),
                  enabled=lambda _item: self.state == "on"),
             pystray.Menu.SEPARATOR,
@@ -49,7 +51,7 @@ class Tray:
         if status.state == self.state:
             return
         self.state = status.state
-        self.running = status.state in ("on", "starting", "problem")
+        self.running = status.state in ("on", "starting", "interrupted", "problem", "blocked")
         self.icon.icon = self.draw(status.state)
         self.icon.title = f"BadUSB Guard: {status.title}"
         self.icon.update_menu()

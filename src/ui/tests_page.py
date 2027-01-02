@@ -3,6 +3,7 @@ import sys
 import tkinter as tk
 from datetime import datetime
 
+from src.service.lockdown import DEMO_SECONDS
 from src.service.typing_tests import (
     HOLD_SECONDS, TESTS, TEXT, TestRun, count_outcomes, export_report)
 from src.ui import theme
@@ -56,8 +57,9 @@ class TestsPage(theme.Page):
         self.progress.pack(side="left", padx=px(6))
 
         self.rows = {test.key: self.build_row(test) for test in TESTS}
-        self.summary = theme.wrapped(self.body, "Tests never lock the PC and are not added to "
-                                                "History. What you type here is not kept.", 9)
+        self.build_demo()
+        self.summary = theme.wrapped(self.body, "Tests never block the keyboard, never lock the "
+                                                "PC and are not added to History. What you type here is not kept.", 9)
         self.summary.pack(fill="x", pady=(0, px(14)))
         self.show_buttons()
 
@@ -75,6 +77,19 @@ class TestsPage(theme.Page):
         theme.wrapped(left, f"{test.about} Expected: {test.expected}.", 9).pack(fill="x")
         detail = theme.wrapped(left, "", 9, theme.TEXT)
         return run, outcome, detail
+
+    def build_demo(self):
+        box = theme.card(self.body, pady=(0, px(10)))
+        self.demo_button = theme.button(box, "Lockdown demo", self.demo, theme.RED)
+        self.demo_button.pack(side="right", padx=(px(12), 0))
+        theme.label(box, "Lockdown demo", 11, "bold").pack(fill="x")
+        theme.wrapped(box, f"Really blocks the keyboard, but only for {DEMO_SECONDS} seconds. "
+                           "The tests above never do that.", 9).pack(fill="x")
+
+    def demo(self):
+        if not self.guard.start_demo():
+            self.app.notice("The demo needs protection to be on and no other warning to be "
+                            "open. Start protection on the Dashboard first.")
 
     # --- running --------------------------------------------------------------------
 
@@ -152,6 +167,7 @@ class TestsPage(theme.Page):
         for run, _, _ in self.rows.values():
             theme.set_button(run, not busy)
         theme.set_button(self.all_button, not busy)
+        theme.set_button(self.demo_button, not busy)
         theme.set_button(self.export_button, not busy and bool(self.results))
         theme.set_button(self.cancel_button, busy)
         theme.set_button(self.finish_button, busy and self.run.test.expected == "HUMAN")

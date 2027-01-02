@@ -5,21 +5,28 @@ from src.alert import lock_workstation
 from src.ui import theme
 from src.ui.theme import px
 
+UNPLUG = ("A USB device may be pretending to be a keyboard. Unplug any USB device you do not "
+          "trust, then check what was typed.")
+MUST_LOCK = "The keyboard stays blocked. Click \"Lock this PC\", then sign in again."
+
 
 class WarningWindow:
-    """Shows one detection. on_close is called once, however the window is closed.
+    """Shows one detection. The app calls refresh() while it is open, so it needs no timer.
 
-    It has no timer. Typing is still checked while it is open, because that
-    happens on the keyboard thread.
+    Every way to close it (Ignore, the X and Escape) goes through dismiss(). While the
+    keyboard is blocked it stays open, and the app closes it when the block ends.
     """
 
-    def __init__(self, root, activity, response, on_close, on_lock_failed):
-        self.on_close, self.on_lock_failed = on_close, on_lock_failed
+    def __init__(self, root, activity, guard, on_closed, on_lock_failed):
+        self.guard, self.on_closed, self.on_lock_failed = guard, on_closed, on_lock_failed
+        self.sure = False    # Ignore needs a second click while the keyboard is blocked
+        demo = guard.alerts.demo
         self.window = window = tk.Toplevel(root, bg=theme.CARD)
         window.title("BadUSB Guard")
         window.attributes("-topmost", True)
         window.resizable(False, False)
-        window.protocol("WM_DELETE_WINDOW", self.close)  # the X button
+        window.protocol("WM_DELETE_WINDOW", self.dismiss)  # the X button
+        window.bind("<Escape>", lambda _e: self.dismiss())
         tk.Frame(window, bg=theme.RED, height=px(6)).pack(fill="x")
         body = tk.Frame(window, bg=theme.CARD)
         body.pack(padx=px(26), pady=px(20))
@@ -27,27 +34,70 @@ class WarningWindow:
             side="left", anchor="n", padx=(0, px(18)))
         words = tk.Frame(body, bg=theme.CARD)
         words.pack(side="left")
-        theme.label(words, "Automated typing detected", 15, "bold", theme.RED).pack(anchor="w")
-        locked = ("The PC was locked to stop the typing.\n" if response == "lock" else "")
-        theme.label(words, f"{locked}Time: {activity.time:%H:%M:%S}\nReason: {activity.reason}\n"
-                           f"Confidence: {activity.confidence:.0%}").pack(anchor="w", pady=px(8))
-        theme.label(words, "A USB device may be pretending to be a keyboard. Unplug any USB "
-                           "device you do not trust, then check what was typed.",
-                    colour=theme.MUTED, wraplength=px(380)).pack(anchor="w")
-        buttons = tk.Frame(words, bg=theme.CARD)
-        buttons.pack(anchor="w", pady=(px(16), 0))
+        theme.label(words, "Lockdown demo" if demo else "Automated typing detected", 15, "bold",
+                    theme.RED).pack(anchor="w")
+        facts = ("This is what happens after a real detection. Try to type somewhere." if demo
+                 else f"Time: {activity.time:%H:%M:%S}\nReason: {activity.reason}\n"
+                      f"Confidence: {activity.confidence:.0%}")
+        theme.label(words, facts, wraplength=px(380)).pack(anchor="w", pady=px(8))
+        self.block_line = theme.label(words, "", 11, "bold", theme.RED, wraplength=px(380))
+        self.block_line.pack(anchor="w")
+        theme.label(words, "" if demo else UNPLUG, colour=theme.MUTED,
+                    wraplength=px(380)).pack(anchor="w", pady=(px(6), 0))
+        self.buttons = tk.Frame(words, bg=theme.CARD)
+        self.buttons.pack(anchor="w", pady=(px(14), 0))
         # theme.button is mouse only, so the fake keyboard cannot press these.
-        if response == "popup_lock":
-            theme.button(buttons, "Lock this PC", self.lock_and_close, theme.RED).pack(
-                side="left", padx=(0, px(8)))
-        theme.button(buttons, "Ignore" if response == "popup_lock" else "Close", self.close,
-                     None).pack(side="left")
+        self.lock_button = theme.button(self.buttons, "Lock this PC", self.lock, theme.RED)
+        self.ignore_button = theme.button(self.buttons, "Ignore", self.dismiss, None)
+        self.hint = theme.label(words, "", 9, colour=theme.MUTED, wraplength=px(380))
+        self.hint.pack(anchor="w", pady=(px(6), 0))
+        self.look = None
+        self.refresh()
 
-    def lock_and_close(self):
+    def refresh(self):
+        """Match the buttons and the countdown to the block."""
+        alerts, settings = self.guard.alerts, self.guard.settings
+        blocked, demo = alerts.blocked, alerts.demo
+        self.block_line["text"] = (
+            f"Keyboard blocked. {self.guard.block_text()} Key presses stopped: "
+            f"{self.guard.gate.swallowed}." if blocked else "")
+        look = (not demo and (blocked or settings.response == "popup_lock"),
+                not blocked or demo or settings.allow_ignore)
+        if look == self.look:
+            return
+        self.look = look
+        for button, wanted in zip((self.lock_button, self.ignore_button), look):
+            button.pack_forget()
+            if wanted:
+                button.pack(side="left", padx=(0, px(8)))
+        self.ignore_button["text"] = "End the demo" if demo else "Ignore"
+
+    def lock(self):
         if not lock_workstation():
             self.on_lock_failed()
-        self.close()
+        if self.guard.alerts.blocked:
+            self.hint["text"] = MUST_LOCK  # it closes when the PC is unlocked
+        else:
+            self.close()
+
+    def dismiss(self):
+        alerts = self.guard.alerts
+        if not alerts.blocked:
+            self.close()
+        elif alerts.demo or (self.guard.settings.allow_ignore and self.sure):
+            self.guard.ignore_block()  # the app then closes this window
+        elif self.guard.settings.allow_ignore:
+            self.sure = True
+            self.ignore_button["text"] = "Yes, unblock the keyboard"
+            self.hint["text"] = ("If a BadUSB device is still plugged in, it can type again. "
+                                 "Click once more if you are sure.")
+        else:
+            self.hint["text"] = MUST_LOCK
 
     def close(self):
-        self.window.destroy()
-        self.on_close()
+        """Closed by the user. The state is reset even if tkinter has a problem."""
+        try:
+            self.window.destroy()
+        finally:
+            self.guard.popup_closed()
+            self.on_closed()

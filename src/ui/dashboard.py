@@ -9,6 +9,9 @@ from src.ui.theme import px
 FEED_LENGTH = 100
 
 
+RUNNING = ("on", "starting", "interrupted", "problem")
+
+
 class DashboardPage(theme.Page):
     title = "Dashboard"
     scrolls = False
@@ -39,7 +42,8 @@ class DashboardPage(theme.Page):
         self.main_button = theme.button(buttons, "Start protection", self.toggle, size=13,
                                         width=16)
         self.main_button.pack(fill="x", ipady=px(6))
-        self.pause_button = theme.button(buttons, "Pause for 15 minutes", self.app.pause, None, 9)
+        self.pause_button = theme.button(buttons, "Pause for 15 minutes", self.pause_or_unblock,
+                                         None, 9)
         self.pause_button.pack(fill="x", pady=(px(8), 0))
         words = tk.Frame(outer, bg=theme.CARD)
         words.pack(side="left", fill="x", expand=True)
@@ -65,11 +69,19 @@ class DashboardPage(theme.Page):
             self.values[key].pack(fill="x")
 
     def toggle(self):
-        if self.state in ("on", "starting", "problem"):
+        if self.guard.alerts.blocked:
+            self.app.lock_pc()
+        elif self.state in RUNNING:
             self.guard.stop()
         else:
             self.guard.start()
         self.app.refresh()
+
+    def pause_or_unblock(self):
+        if self.guard.alerts.blocked:
+            self.guard.unblock_now()
+        else:
+            self.app.pause()
 
     def refresh(self, status):
         if status.state != self.state:
@@ -77,11 +89,15 @@ class DashboardPage(theme.Page):
             colour = theme.STATE_LOOK[status.state][0]
             self.stripe["bg"] = self.status_title["fg"] = colour
             self.shield["image"] = theme.shield(76, status.state)
-            running = status.state in ("on", "starting", "problem")
+            blocked, running = status.state == "blocked", status.state in RUNNING
             theme.set_button(self.main_button, True,
+                             "Lock this PC" if blocked else
                              "Stop protection" if running else "Start protection",
-                             theme.RED if running else theme.GREEN)
-            theme.set_button(self.pause_button, status.state == "on")
+                             theme.RED if running or blocked else theme.GREEN)
+            # Unblocking belongs to the tray menu. It is only here if there is no tray.
+            unblock = blocked and not self.app.tray_works()
+            theme.set_button(self.pause_button, status.state == "on" or unblock,
+                             "Unblock keyboard now" if unblock else "Pause for 15 minutes")
         self.status_title["text"] = status.title
         self.status_detail["text"] = status.detail
         counts, last = self.guard.counts, self.guard.last_detection
@@ -97,7 +113,9 @@ class DashboardPage(theme.Page):
             self.feed_frame.pack(fill="both", expand=True)
         reason = activity.reason
         if activity.verdict == "AUTOMATED" and not activity.detected:
-            reason += " (below the warning limit)"
+            reason += " (below the warning limit, so no warning)"
+        if activity.action:
+            reason += f" ({activity.action})"
         self.feed.insert("", 0, tags=(activity.verdict,), values=(
             f"{activity.time:%H:%M:%S}", activity.verdict, f"{activity.confidence:.0%}", reason))
         for old in self.feed.get_children()[FEED_LENGTH:]:

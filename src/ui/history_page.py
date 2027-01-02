@@ -31,7 +31,7 @@ class HistoryPage(theme.Page):
                                 state="readonly")
             menu.pack(side="left", padx=(0, px(8)))
             menu.bind("<<ComboboxSelected>>", lambda _e: self.load())
-        theme.label(line, "Reason contains", 9, colour=theme.MUTED).pack(
+        theme.label(line, "Reason or action", 9, colour=theme.MUTED).pack(
             side="left", padx=(px(6), px(6)))
         self.search = tk.StringVar()
         entry = ttk.Entry(line, textvariable=self.search, width=22)
@@ -40,8 +40,9 @@ class HistoryPage(theme.Page):
         self.footer = theme.wrapped(box, "", 9)
         self.footer.pack(side="bottom", fill="x", pady=(px(8), 0))
         frame, self.tree = theme.table(box, (
-            ("time", "Time", 160), ("verdict", "Verdict", 120),
-            ("confidence", "Confidence", 100), ("reason", "Reason", 320)), height=6)
+            ("time", "Time", 150), ("verdict", "Verdict", 110),
+            ("confidence", "Confidence", 90), ("action", "Action", 190),
+            ("reason", "Reason", 200)), height=6)
         frame.pack(fill="both", expand=True)
 
     def shown(self):
@@ -67,13 +68,14 @@ class HistoryPage(theme.Page):
         for d in self.shown_items[:MOST_ROWS]:
             self.tree.insert("", "end", tags=(d.verdict,), values=(
                 f"{d.time:%Y-%m-%d %H:%M:%S}", d.verdict, f"{d.confidence:.0%}",
-                d.reason or "(not recorded by the older version)"))
+                d.action or "-", d.reason or "(not recorded by the older version)"))
         text = f"{len(self.shown_items)} of {len(detections)} entries."
         if len(self.shown_items) > MOST_ROWS:
             text += f" The newest {MOST_ROWS} are shown, and Export includes them all."
         if skipped:
             text += f" {skipped} damaged lines in the log were skipped."
-        self.footer["text"] = text + " Only time, verdict, confidence and reason are stored."
+        self.footer["text"] = (
+            text + " Only time, verdict, confidence, reason and action are stored.")
 
     def export(self):
         if not self.shown_items:

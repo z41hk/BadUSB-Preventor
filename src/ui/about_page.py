@@ -8,15 +8,17 @@ from src.ui.theme import px
 from src.version import REPO_URL, VERSION
 
 LIMITATIONS = (
-    "It warns or locks the PC. It cannot block a USB device, because that needs a driver. The "
-    "first 21 keys have already been typed when it notices.",
+    "It decides after 21 key presses, so those have already been typed when it reacts.",
+    "The keyboard block stops every keyboard, not only the bad device. Blocking one device "
+    "needs a driver.",
     "An attacker who copies human rhythm and key holds well can get past it.",
-    "Very fast typists get more false alarms.",
+    "Very fast typists get more false alarms, and a false alarm also blocks the keyboard until "
+    "the PC is locked and unlocked.",
     "The model learned from one password typed by 51 people and from simulated attacks. It has "
     "not been tested with a real BadUSB device.",
     "Password managers, text expanders and barcode scanners also type automatically and can "
     "cause a warning.",
-    "It may not see typing into windows that run as administrator.",
+    "It may not see or block typing into windows that run as administrator.",
 )
 
 
@@ -53,8 +55,8 @@ class AboutPage(theme.Page):
 
         box = theme.card(self.body, "Privacy")
         theme.wrapped(box, "Only key timings are used, never which keys. Nothing you type is "
-                           "stored or sent. History holds the time, verdict, confidence and "
-                           "reason of each detection.").pack(fill="x")
+                           "stored or sent. History holds the time, verdict, confidence, "
+                           "reason and action of each detection.").pack(fill="x")
         box = theme.card(self.body, "Limitations")
         for text in LIMITATIONS:
             theme.wrapped(box, f"\u2022 {text}").pack(fill="x", pady=(0, px(3)))

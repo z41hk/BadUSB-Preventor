@@ -13,7 +13,7 @@ SHARP = 4  # draw larger, then shrink, for smooth edges
 
 
 def shield(size, colour, symbol="check"):
-    """A shield with a white check, cross, pause or dots sign."""
+    """A shield with a white check, cross, pause, lock or dots sign."""
     s = size * SHARP
     image = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
@@ -36,6 +36,9 @@ def shield(size, colour, symbol="check"):
     elif symbol == "pause":
         draw.rectangle(points((0.35, 0.32), (0.44, 0.66)), white)
         draw.rectangle(points((0.56, 0.32), (0.65, 0.66)), white)
+    elif symbol == "lock":
+        draw.rounded_rectangle(points((0.31, 0.46), (0.69, 0.72)), s * 0.04, white)
+        draw.arc(points((0.37, 0.26), (0.63, 0.62)), 180, 360, white, round(s * 0.07))
     else:
         for x in (0.32, 0.50, 0.68):
             draw.ellipse(points((x - 0.05, 0.45), (x + 0.05, 0.55)), white)

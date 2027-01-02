@@ -14,7 +14,7 @@ GREY = "#66758a"
 # Colour and shield sign for each state in Status.state
 STATE_LOOK = {
     "on": (GREEN, "check"), "starting": (GREY, "dots"), "off": (RED, "cross"),
-    "problem": (RED, "cross"), "schedule": (AMBER, "pause"), "paused": (AMBER, "pause"),
+    "blocked": (RED, "lock"), "interrupted": (AMBER, "dots"), "problem": (RED, "cross"), "schedule": (AMBER, "pause"), "paused": (AMBER, "pause"),
 }
 
 FAMILY = "Segoe UI" if sys.platform == "win32" else "Open Sans"

@@ -19,14 +19,22 @@ SENSITIVITY_TEXT = {
 }
 
 PRIVACY = (
-    ("Recorded in History", "The time, the verdict (HUMAN or AUTOMATED), the confidence and a "
-                            "short reason, such as \"keys released too quickly\"."),
+    ("Recorded in History", "The time, the verdict (HUMAN or AUTOMATED), the confidence, a short "
+                            "reason such as \"keys released too quickly\", and what the app did."),
     ("Used, but never saved", "The moments at which keys go down and up. They stay in memory "
                               "until the window of 21 key presses has been checked."),
     ("Never recorded", "Which keys you press, what you type, and in which program. BadUSB Guard "
                        "throws the key away before it looks at the time."),
     ("Never sent", "Nothing leaves this PC. The app has no internet features."),
 )
+
+
+BLOCK_MINUTES = (1, 2, 3, 5, 10, 15, 20, 30, 45, 60)
+UNTIL_UNLOCK_TEXT = "Until unlock"
+
+
+def minutes_text(minutes):
+    return f"{minutes} minute{'s' if minutes > 1 else ''}" if minutes else UNTIL_UNLOCK_TEXT
 
 
 class SettingsPage(theme.Page):
@@ -41,6 +49,29 @@ class SettingsPage(theme.Page):
             ttk.Radiobutton(box, text=f"  {name}", value=value, variable=self.response,
                             takefocus=0, command=lambda: self.guard.update(
                                 response=self.response.get())).pack(anchor="w")
+
+        box = theme.card(self.body, "Keyboard block")
+        self.setting_switch(box, "Block keyboard when automated typing is detected",
+                            "block_keyboard")
+        theme.wrapped(box, "No program gets any key press until you lock the PC and unlock it "
+                           "again. The mouse keeps working. Not used with \"Only add it to "
+                           "History\".", 9).pack(fill="x", padx=(px(42), 0))
+        self.setting_switch(box, "Allow Ignore to release the block", "allow_ignore")
+        line = tk.Frame(box, bg=theme.CARD)
+        line.pack(fill="x", pady=(px(6), 0))
+        theme.label(line, "Maximum block time").pack(side="left", padx=(0, px(10)))
+        self.minutes = tk.StringVar(value=minutes_text(settings.max_block_minutes))
+        menu = ttk.Combobox(line, textvariable=self.minutes, state="readonly", width=14,
+                            values=[minutes_text(n) for n in (*BLOCK_MINUTES, 0)])
+        menu.pack(side="left")
+        menu.bind("<<ComboboxSelected>>", lambda _e: self.minutes_chosen())
+        self.minutes_hint = theme.wrapped(box, "", 9, theme.AMBER)
+        self.minutes_hint.pack(fill="x")
+        theme.wrapped(box, "Ways out with the mouse: lock and unlock the PC, or right-click the "
+                           "shield near the clock and choose \"Unblock keyboard now\". "
+                           "Ctrl+Alt+Delete always works, because no program can block it.",
+                      9).pack(fill="x", pady=(px(6), 0))
+        self.show_minutes_hint()
 
         box = theme.card(self.body, "Sensitivity")
         level = next((n for n, v in SENSITIVITY.items() if v == settings.min_confidence), "")
@@ -79,6 +110,16 @@ class SettingsPage(theme.Page):
         variable = tk.BooleanVar(value=getattr(self.guard.settings, name))
         setattr(self, name, variable)
         self.switch(box, text, variable, lambda: self.guard.update(**{name: variable.get()}))
+
+    def minutes_chosen(self):
+        text = self.minutes.get()
+        self.guard.update(max_block_minutes=0 if text == UNTIL_UNLOCK_TEXT
+                          else int(text.split()[0]))
+        self.show_minutes_hint()
+
+    def show_minutes_hint(self):
+        self.minutes_hint["text"] = "" if self.guard.settings.max_block_minutes else (
+            "There is no time limit now. Only unlocking, the tray menu or quitting ends a block.")
 
     def sensitivity_chosen(self):
         self.custom["text"] = ""
