@@ -1,0 +1,35 @@
+BadUSB Guard 1.1.0: how to run
+==============================
+
+1. Unzip this folder. Do not run the exe from inside the zip.
+
+2. Double-click badusb-guard.exe. The first start can take a few seconds.
+
+3. If Windows shows "Windows protected your PC", click "More info" and then
+   "Run anyway". This appears because the exe is not signed with a paid
+   certificate. Only do this for a file from
+   https://github.com/z41hk/BadUSB-Preventor/releases
+
+4. Your antivirus may also warn, because the program listens for keyboard
+   events. It uses only the timing of key presses, never which keys. The source
+   code is public, and you can build the exe yourself.
+
+5. The app opens with protection on. Open the Test page and click
+   "Run all tests" to see it work.
+
+Closing the window keeps the app running next to the clock. To quit, click Quit
+in the app's menu, or right-click the shield icon and choose Quit.
+
+Settings and history are stored in %APPDATA%\BadUSBGuard.
+To remove the program: turn off "Start with Windows" in Settings, quit, then
+delete this folder and %APPDATA%\BadUSBGuard.
+
+
+Command line (optional)
+-----------------------
+Open a terminal in this folder:
+
+  .\badusb-guard.exe --cli                   the version without a window
+  .\badusb-guard.exe --simulate | Out-Host   demo with generated samples
+
+config.json is only used by these two. The app has its own Settings page.
