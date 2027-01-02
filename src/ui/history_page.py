@@ -40,8 +40,8 @@ class HistoryPage(theme.Page):
         self.footer = theme.wrapped(box, "", 9)
         self.footer.pack(side="bottom", fill="x", pady=(px(8), 0))
         frame, self.tree = theme.table(box, (
-            ("time", "Time", 150), ("verdict", "Verdict", 110),
-            ("confidence", "Confidence", 90), ("action", "Action", 190),
+            ("time", "Time", 145), ("verdict", "Verdict", 100),
+            ("confidence", "Confidence", 85), ("action", "Action", 180),
             ("reason", "Reason", 200)), height=6)
         frame.pack(fill="both", expand=True)
 

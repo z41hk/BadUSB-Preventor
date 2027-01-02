@@ -22,7 +22,7 @@ MOST_ERROR_BYTES = 100_000
 RESPONSES = {
     "popup": "Show a warning",
     "popup_lock": "Show a warning with a Lock button",
-    "lock": "Lock the PC automatically, then show the warning",
+    "lock": "Lock the PC automatically",
     "log_only": "Only add it to History",
 }
 
