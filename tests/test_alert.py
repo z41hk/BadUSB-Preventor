@@ -85,19 +85,6 @@ def test_closing_the_popup_cancels_the_timer(monkeypatch, locks, way):
     assert all(options["takefocus"] == 0 for options in buttons.values())
 
 
-@pytest.fixture
-def real_window():
-    """A real Tk window. Skips the test only where Tk itself cannot start.
-
-    GitHub's Windows machine sometimes fails to read Tk's own files.
-    """
-    try:
-        window = tk.Tk()
-    except tk.TclError as error:
-        pytest.skip(f"Tk cannot start here: {str(error).strip().splitlines()[0]}")
-    return window
-
-
 def find_button(widget, text):
     for child in widget.winfo_children():
         if isinstance(child, tk.Button) and child["text"] == text:

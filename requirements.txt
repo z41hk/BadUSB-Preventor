@@ -7,6 +7,10 @@ scikit-learn==1.10.0
 joblib==1.6.0
 pynput==1.8.2
 
+# Needed by the desktop app: the tray icon, and drawing the shield
+pystray==0.19.5
+pillow==13.0.0
+
 # Needed to train and to open the notebook
 pandas==3.1.2
 matplotlib==3.11.2

@@ -1,0 +1,64 @@
+"""The icon in the system tray, next to the clock.
+
+pystray runs its menu on its own thread and tkinter must only be used from the
+main thread, so a click only puts a word in the app's queue.
+"""
+from src.ui import icons
+from src.ui.theme import STATE_LOOK
+
+
+def harmless(method):
+    """The tray is an extra. If Windows refuses a change to it, the app goes on."""
+    def wrapper(*args):
+        try:
+            return method(*args)
+        except Exception:  # pystray raises different kinds on different systems
+            return None
+    return wrapper
+
+
+class Tray:
+    def __init__(self, messages):
+        import pystray  # imported here, because it fails on a system without a tray
+
+        self.messages, self.state, self.running = messages, None, False
+        item = pystray.MenuItem
+        self.icon = pystray.Icon("badusb-guard", self.draw("starting"), "BadUSB Guard", (
+            item("Open BadUSB Guard", self.send("open"), default=True),
+            item(lambda _item: "Stop protection" if self.running else "Start protection",
+                 self.send("toggle")),
+            item("Pause for 15 minutes", self.send("pause"),
+                 enabled=lambda _item: self.state == "on"),
+            pystray.Menu.SEPARATOR,
+            item("Quit", self.send("quit"))))
+        self.icon.run_detached()
+
+    @staticmethod
+    def draw(state):
+        return icons.shield(64, *STATE_LOOK[state])
+
+    def send(self, word):
+        return lambda _icon, _item: self.messages.put((word, None))
+
+    def works(self):
+        return bool(self.icon.visible)
+
+    @harmless
+    def show(self, status):
+        """Match the picture, text and menu to the status."""
+        if status.state == self.state:
+            return
+        self.state = status.state
+        self.running = status.state in ("on", "starting", "problem")
+        self.icon.icon = self.draw(status.state)
+        self.icon.title = f"BadUSB Guard: {status.title}"
+        self.icon.update_menu()
+
+    @harmless
+    def notify(self, title, text):
+        if self.works():
+            self.icon.notify(text, title)
+
+    @harmless
+    def stop(self):
+        self.icon.stop()
