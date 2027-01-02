@@ -1,6 +1,6 @@
 # Windows manual test checklist
 
-Automatic tests cannot press keys in a real window, see the tray or lock a PC. Do these on your own Windows PC with the exe from `badusb-guard-windows.zip`. It takes about 20 minutes. Write PASS or FAIL next to each one.
+Automatic tests cannot press keys in a real window, see the tray or lock a PC. Do these on your own Windows PC with the exe from `badusb-guard-windows.zip`. It takes about 40 minutes. Write PASS or FAIL next to each one.
 
 Quit any older BadUSB Guard first.
 
@@ -23,14 +23,49 @@ Quit any older BadUSB Guard first.
 - [ ] **Run all tests**, then **Export report** once as text and once as CSV. Open both files.
 - [ ] No warning appeared, the PC did not lock, and History has no lines from these tests.
 
-## Real detection and lock
+- [ ] The PASS details say "Outside a test, the keyboard would have been blocked", but the keyboard still works.
 
-From a terminal in the repository folder, run `python tools/type_like_script.py` and click inside an empty Notepad window. Wait 10 seconds between tries.
+## Keyboard block
 
-- [ ] A warning window and a tray notification appear. Close it once with **Ignore** and once with **X**.
-- [ ] **Lock this PC** in the warning locks Windows.
-- [ ] Settings > **Show a warning**: the warning has no Lock button.
-- [ ] Settings > **Lock the PC automatically**: save your work, then run the script. Windows locks by itself, and the warning is waiting after you sign in. Set the choice back afterwards.
+**Save your work first.** If anything goes wrong: press Ctrl+Alt+Delete, or right-click the shield near the clock and choose **Unblock keyboard now**.
+
+"Attack" below means: open a terminal in the repository folder, run `python tools/type_like_script.py` and click inside an empty Notepad window before the countdown ends. Spamming the keyboard by hand can also work, but only if the Dashboard shows AUTOMATED without "below the warning limit".
+
+**Start with the safe demo**
+
+- [ ] Test page > **Lockdown demo**. A popup counts down from 5. Typing does nothing for 5 seconds, then works again. History has no new line.
+
+**Main test, 5 rounds.** Settings as installed: block on, Ignore not allowed, 10 minutes.
+
+- [ ] Attack. A popup appears, the Dashboard shows a red **Keyboard blocked** with a countdown, and the shield has a lock.
+- [ ] Type into Notepad by hand. Nothing appears, and "Key presses stopped" goes up.
+- [ ] The mouse still works everywhere.
+- [ ] Click **Lock this PC** in the popup. Your password or PIN can be typed on the sign-in screen.
+- [ ] After signing in, the popup is gone, the keyboard works and the Dashboard shows a green **Protected**.
+- [ ] Attack again. The popup and the block come back. Do 5 rounds, and change one thing each time:
+  - [ ] Round 1: lock with the button in the popup.
+  - [ ] Round 2: click the X of the popup first. It must stay open and tell you to lock the PC. Then lock with the button on the Dashboard.
+  - [ ] Round 3: lock with Start > your picture > Lock.
+  - [ ] Round 4: press Ctrl+Alt+Delete while blocked. The Windows screen must appear. Choose **Lock** there.
+  - [ ] Round 5: turn on **Allow Ignore to release the block**, attack, click **Ignore**, then **Yes, unblock the keyboard**. Turn the setting off again.
+
+**Ways out**
+
+- [ ] Set **Maximum block time** to 1 minute and attack. Wait. After 1 minute the keyboard works again and a message says why. Set it back to 10.
+- [ ] Attack, then right-click the shield > **Unblock keyboard now**. The keyboard works at once.
+- [ ] Attack, then click **Quit** in the menu of the app. The keyboard works at once. Start the app again.
+- [ ] Attack, then press Ctrl+Alt+Delete, open Task Manager and end both `badusb-guard.exe` entries with the mouse. The keyboard works at once. Start the app again.
+
+**The popup bug, with the block off**
+
+- [ ] Turn off **Block keyboard when automated typing is detected**. Attack, then close the popup with **Ignore**. Attack again at once. The popup must come back.
+- [ ] Do the same with the **X**, with **Escape** and with **Lock this PC**.
+- [ ] Choose the response **Lock the PC automatically** and attack. Windows locks by itself. Set the response back and turn the block on again.
+
+**Sleep and switching users**
+
+- [ ] Put the PC to sleep and wake it. Within a few seconds the Dashboard shows **Protected**. Attack: popup and block appear.
+- [ ] If you have a second Windows account: switch to it and back, then do the same.
 
 ## Schedule
 
@@ -55,15 +90,17 @@ From a terminal in the repository folder, run `python tools/type_like_script.py`
 
 ## History
 
-- [ ] The detections from above are listed with time, verdict, confidence and reason. Try each filter.
+- [ ] The detections from above are listed with time, verdict, confidence, action and reason. Blocked ones say "keyboard blocked". Try each filter.
 - [ ] **Export** and open the CSV file.
-- [ ] Open `%APPDATA%\BadUSBGuard\badusb_guard_log.csv`. It holds only time, verdict, confidence and reason.
+- [ ] Open `%APPDATA%\BadUSBGuard\badusb_guard_log.csv`. It holds only time, verdict, confidence, reason and action.
 - [ ] **Clear history** asks first. "No" keeps everything, "Yes" empties the table.
 
 ## Command line
 
 - [ ] `.\badusb-guard.exe --simulate | Out-Host` prints the demo in the terminal.
 - [ ] `.\badusb-guard.exe --cli` opens a console window that shows verdicts. Ctrl+C stops it.
+
+- [ ] Look for `%APPDATA%\BadUSBGuard\errors.log`. It should not exist. If it does, send its lines along with your results.
 
 ## Results
 

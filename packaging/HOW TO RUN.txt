@@ -17,6 +17,15 @@ BadUSB Guard 1.1.0: how to run
 5. The app opens with protection on. Open the Test page and click
    "Run all tests" to see it work.
 
+If the keyboard is blocked
+--------------------------
+After a detection the app blocks the keyboard. The mouse keeps working.
+  * Click "Lock this PC", then sign in again. The keyboard works again.
+  * Or right-click the shield near the clock: "Unblock keyboard now".
+  * Or wait. The block ends by itself after 10 minutes (see Settings).
+  * Ctrl+Alt+Delete always works.
+
+
 Closing the window keeps the app running next to the clock. To quit, click Quit
 in the app's menu, or right-click the shield icon and choose Quit.
 

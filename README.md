@@ -4,6 +4,8 @@ BadUSB Guard warns you when a "keyboard" types like a machine.
 
 A BadUSB or Rubber Ducky device looks like a USB stick, but tells the computer it is a keyboard and types commands at machine speed. BadUSB Guard runs on Windows, watches the **timing** of typing in short windows, and uses a small machine learning model to decide whether it was a HUMAN or AUTOMATED. If it looks automated, it shows a warning and can lock the PC.
 
+In the desktop app it also blocks the keyboard until you lock and unlock the PC.
+
 University project for BAXI 1113 Artificial Intelligence, Cluster 2: AI for Cybersecurity.
 
 ## The app
@@ -17,7 +19,8 @@ Version 1.1.0 is a normal Windows app with a window and a tray icon. You do not 
 |---|---|
 | ![Dashboard with a green Protected card](docs/ui-dashboard.png) | ![Schedule page with chosen times](docs/ui-schedule.png) |
 | ![Test page with PASS results](docs/ui-test.png) | ![History page with a table of detections](docs/ui-history.png) |
-| ![Settings page](docs/ui-settings.png) | ![Warning window with a Lock button](docs/ui-warning.png) |
+| ![Settings page](docs/ui-settings.png) | ![Warning window with a Lock button and a countdown](docs/ui-warning.png) |
+| ![Dashboard with a red Keyboard blocked card](docs/ui-blocked.png) | |
 
 | Page | What you can do there |
 |---|---|
@@ -25,7 +28,7 @@ Version 1.1.0 is a normal Windows app with a window and a tray icon. You do not 
 | Schedule | Choose when protection is on, and plan a daily self-check |
 | Test | Run all tests inside the app and export a report |
 | History | Look through past detections, filter, export and clear them |
-| Settings | Choose the response, sensitivity, start with Windows and tray behaviour |
+| Settings | Choose the response, keyboard block, sensitivity, start with Windows and tray behaviour |
 | About | Version, model scores, privacy and limitations |
 
 ## Demo of the command line version
@@ -46,9 +49,10 @@ Screenshots from a real Windows PC with version 1.0.0, cropped to the relevant p
 
 ## Privacy
 
-- The program uses **only the times** at which keys are pressed and released. It never records which keys they were. The two functions that receive keyboard events (`on_press` and `on_release`, in `src/service/keyboard.py` for the app and `src/monitor.py` for the command line) ignore the key and keep the time.
+- The program uses **only the times** at which keys are pressed and released. It never records which keys they were. The two functions that receive keyboard events (`on_press` and `on_release`, in `src/service/keyboard.py` for the app. Its hook in `src/service/keyboard_hook.py` never reads which key it was and `src/monitor.py` for the command line) ignore the key and keep the time.
 - Timings stay in memory and are thrown away after each check. **Keystrokes and timings are never written to disk.**
-- The log file holds four things per detection: time, verdict, confidence and a short reason, such as "keys released too quickly".
+- The log file holds five things per detection: time, verdict, confidence, a short reason such as "keys released too quickly", and what the program did, such as "keyboard blocked".
+- If the app has a problem, it notes the time, the error and the place in the code in `errors.log`. Nothing about typing.
 - Nothing is sent over the network.
 
 ## How it works
@@ -59,7 +63,7 @@ flowchart LR
     B --> C[8 timing<br/>features]
     C --> D{Decision tree}
     D -->|HUMAN| E[Do nothing]
-    D -->|AUTOMATED, at least<br/>80% confidence| F[Log it, warn,<br/>or lock the PC]
+    D -->|AUTOMATED, at least<br/>80% confidence| F[Log it, warn, block the<br/>keyboard or lock the PC]
 ```
 
 | Feature | Meaning |
@@ -94,6 +98,26 @@ python badusb_guard_app.py     the app with a window
 python badusb_guard.py         the command line version
 ```
 
+### Keyboard block
+
+When automated typing is detected, the app blocks every key press in Windows and shows a warning that you use with the mouse. Click **Lock this PC** and sign in again. Unlocking proves that a person is there, so the keyboard works again. Protection stays on and can warn and block again at once.
+
+You can never be locked out:
+
+| Way out | What to do |
+|---|---|
+| Lock and unlock | Click "Lock this PC" in the warning or on the Dashboard, then sign in. Typing works on the Windows sign-in screen. |
+| Time limit | Wait. The block ends by itself after 10 minutes. You can choose 1 to 60 minutes, or "Until unlock". |
+| Tray menu | Right-click the shield near the clock and choose "Unblock keyboard now". |
+| Quit | Click Quit, or end the app in Task Manager. Windows removes the block together with the program, also after a crash. |
+| Ctrl+Alt+Delete | Always works. Windows handles it before any program, so no normal program can block it. |
+
+Settings: "Block keyboard when automated typing is detected" is on, and "Allow Ignore to release the block" is off. If you allow it, Ignore needs a second click. With "Only add it to History" nothing is blocked. **Lockdown demo** on the Test page blocks the keyboard for 5 seconds, so you can show it safely.
+
+If you turn the block off, the warning comes at most once every 3 seconds. A detection inside those 3 seconds is not lost: its warning appears as soon as they are over.
+
+The app uses its own small Windows keyboard hook for this (`src/service/keyboard_hook.py`). It only notes the time and answers "let it through" or "stop it". A watchdog checks that the hook is still alive after unlocking, after sleep and about every 30 seconds while you use the PC. If Windows dropped it, the Dashboard shows "Protection interrupted, restarting..." until it works again.
+
 ### Schedule
 
 BadUSB Guard watches typing live. It has no files to scan, so there is no "scheduled scan". You can schedule two other things:
@@ -112,7 +136,7 @@ The Start and Stop buttons overrule the schedule until its next change. The sche
 | Held key | you hold Backspace for 5 seconds | no warning |
 | Normal human typing | you type freely, then click Finish | HUMAN |
 
-The automated tests press real keys, so they check the whole path from Windows to the model. They only type into the app's own test box and stop as soon as it loses the focus. Tests never lock the PC and are not added to History.
+The automated tests press real keys, so they check the whole path from Windows to the model. They only type into the app's own test box and stop as soon as it loses the focus. Tests never block the keyboard, never lock the PC and are not added to History. The result says if the keyboard would have been blocked.
 
 **A FAIL on the harder attack is honest, not a bug.** With these delays and the standard sensitivity, a calculation with 2,000 generated runs caught about 4 in 10. Higher sensitivity catches more of them.
 
@@ -128,11 +152,11 @@ The levels change how sure the model must be before it warns. The model itself s
 
 ### Where the app keeps its files
 
-`%APPDATA%\BadUSBGuard` holds `settings.json` and `badusb_guard_log.csv`. Damaged settings go back to their defaults, and the app tells you.
+`%APPDATA%\BadUSBGuard` holds `settings.json`, `badusb_guard_log.csv` and, only after a problem, `errors.log`. Damaged settings go back to their defaults, and the app tells you.
 
 ### Command line
 
-The command line version still works as before, from source or with the exe:
+The command line version still works as before, from source or with the exe. It warns or locks, but it does not block the keyboard:
 
 ```
 python badusb_guard.py                       watch the keyboard in the terminal
@@ -227,7 +251,9 @@ All rows are the decision tree, tested by person.
 
 ## Limitations
 
-- **It cannot block a USB device.** A normal program cannot stop a device from typing; that needs a driver. The response is a warning or a lock, and the first 21 keys have already been typed by then.
+- **Some keys always get through.** The model needs 21 key presses to decide, so those have already been typed when the app reacts. A short attack can be over by then.
+- **The block is for all keyboards.** Windows does not tell a normal program which keyboard a blocked key came from. Blocking only the bad device needs a driver.
+- **A false alarm costs more now.** If a very fast typist is taken for a script, the keyboard stops until the PC is locked and unlocked. Hard test (b) in the results shows how often this can happen. You can choose the Low sensitivity or turn the block off.
 - **Mimicry.** An attacker who copies human timing well can get past it. An attacker with human-shaped random delays and faked key-hold times was caught only about 20% of the time in our check.
 - **Most of the remaining misses are one kind of attack:** random delays with faked key-hold times. Attackers who release keys as fast as a normal script are still caught.
 - **Fast typists** get more false alarms, as hard test (b) shows.
@@ -235,7 +261,7 @@ All rows are the decision tree, tested by person.
 - **Automated data is simulated.** It is more varied now, but it is still our own idea of an attack. It has not been tested with a real BadUSB device.
 - **The features were chosen with 36 of the 51 people.** The 5-group result includes those people, so it may be slightly optimistic. The 15 others were not used for any choice.
 - **Other software also types automatically.** Password managers, text expanders and barcode scanners can trigger a warning.
-- **Windows protects some programs.** Unless BadUSB Guard runs as administrator, it may not see typing into administrator windows.
+- **Windows protects some programs.** Unless BadUSB Guard runs as administrator, it may not see or block typing into administrator windows.
 - **Antivirus may flag it.** Keyboard hooks and PyInstaller exes both look suspicious to antivirus software. The source code is here to check, and you can build the exe yourself.
 
 ## Test on Windows
@@ -244,7 +270,7 @@ Follow the [Windows manual test checklist](docs/windows-test-checklist.md). It c
 
 **Tested on Windows.** On 1 January 2027, automated typing was confirmed with the command line version 1.0.0 on a real Windows PC: the script typed into Notepad, the warning window appeared, and the console showed the AUTOMATED lines.
 
-The app of version 1.1.0 has been tested with real key presses on a Linux test screen and with unit tests on Windows, but its window has not been checked on a Windows PC yet.
+On 2 January 2027, a test build of the 1.1.0 app was tried on a real Windows PC. The first warning appeared, but a second one within 10 seconds did not. That is fixed. GitHub's Windows machine checks with real key presses that the hook hears keys, blocks them, and lets go when the time is over or the app is killed. Locking, unlocking, sleep, the tray and the final window still need the checklist on a real PC.
 
 Unit tests: `python -m pytest`. Tests that open a real window are skipped on GitHub Actions, because Tk does not start reliably there.
 
