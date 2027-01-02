@@ -6,9 +6,31 @@ A BadUSB or Rubber Ducky device looks like a USB stick, but tells the computer i
 
 University project for BAXI 1113 Artificial Intelligence, Cluster 2: AI for Cybersecurity.
 
-## Demo
+## The app
 
-Screenshots from a real Windows PC, cropped to the relevant part. The typing comes from `tools/type_like_script.py`, which types one harmless sentence at machine speed.
+Version 1.1.0 is a normal Windows app with a window and a tray icon. You do not need PowerShell.
+
+<!-- Replace each picture with a screenshot from a real Windows PC. Keep the same file names. -->
+*These pictures are placeholders. They were made on a Linux test screen with sample data, so the window borders look different on Windows.*
+
+| | |
+|---|---|
+| ![Dashboard with a green Protected card](docs/ui-dashboard.png) | ![Schedule page with chosen times](docs/ui-schedule.png) |
+| ![Test page with PASS results](docs/ui-test.png) | ![History page with a table of detections](docs/ui-history.png) |
+| ![Settings page](docs/ui-settings.png) | ![Warning window with a Lock button](docs/ui-warning.png) |
+
+| Page | What you can do there |
+|---|---|
+| Dashboard | See if you are protected, start and stop, watch live verdicts |
+| Schedule | Choose when protection is on, and plan a daily self-check |
+| Test | Run all tests inside the app and export a report |
+| History | Look through past detections, filter, export and clear them |
+| Settings | Choose the response, sensitivity, start with Windows and tray behaviour |
+| About | Version, model scores, privacy and limitations |
+
+## Demo of the command line version
+
+Screenshots from a real Windows PC with version 1.0.0, cropped to the relevant part. The typing comes from `tools/type_like_script.py`, which types one harmless sentence at machine speed.
 
 **1. Start the program.**
 
@@ -24,9 +46,9 @@ Screenshots from a real Windows PC, cropped to the relevant part. The typing com
 
 ## Privacy
 
-- The program uses **only the times** at which keys are pressed and released. It never records which keys they were. The two functions that receive keyboard events (`on_press` and `on_release` in `src/monitor.py`) ignore the key and keep the time.
+- The program uses **only the times** at which keys are pressed and released. It never records which keys they were. The two functions that receive keyboard events (`on_press` and `on_release`, in `src/service/keyboard.py` for the app and `src/monitor.py` for the command line) ignore the key and keep the time.
 - Timings stay in memory and are thrown away after each check. **Keystrokes and timings are never written to disk.**
-- The log file holds three things per detection: time, verdict and confidence.
+- The log file holds four things per detection: time, verdict, confidence and a short reason, such as "keys released too quickly".
 - Nothing is sent over the network.
 
 ## How it works
@@ -50,13 +72,17 @@ flowchart LR
 | `burst_length` | most keys in a row with less than 50 ms between them |
 | `delay_cv` | how uneven the rhythm is: the variation divided by the average delay (coefficient of variation) |
 
+The app is built in layers: the window, a service layer without any window code, and the detection code. [`docs/architecture.md`](docs/architecture.md) has the full diagram.
+
 Training and live monitoring use the same function, `extract_features()` in `src/features.py`.
 
 **Why a decision tree?** It is a short list of yes/no questions, so every warning can be explained. KNN is trained as a comparison.
 
 ## Install and run
 
-**The exe.** Download `badusb-guard-windows.zip` from the Releases page, unzip it and run `badusb-guard.exe`. Keep `config.json` in the same folder. Press Ctrl+C in its window to stop it.
+**The exe.** Download `badusb-guard-windows.zip` from the [Releases page](https://github.com/z41hk/BadUSB-Preventor/releases), unzip it and double-click `badusb-guard.exe`. The app opens with protection on. Closing the window keeps it running in the tray. To quit, use Quit in the menu or right-click the shield.
+
+> **Windows and antivirus warnings.** The exe is not signed with a paid certificate, so SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. Antivirus software may also flag it, because a program that listens to the keyboard looks suspicious. Only download it from this repository. You can read the code and build the exe yourself.
 
 **From source.** Install Python 3.13, then in this folder:
 
@@ -64,20 +90,65 @@ Training and live monitoring use the same function, `extract_features()` in `src
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python badusb_guard.py
+python badusb_guard_app.py     the app with a window
+python badusb_guard.py         the command line version
 ```
 
-**Demo without hardware:**
+### Schedule
+
+BadUSB Guard watches typing live. It has no files to scan, so there is no "scheduled scan". You can schedule two other things:
+
+- **Protection times.** *Always on*, *Only at chosen times* (days plus start and end), or *Off*, where only the Start and Stop buttons decide. A window that ends earlier than it starts, such as 22:00 to 06:00, runs until the next morning and belongs to the day it starts.
+- **A daily self-check.** It runs 80 built-in generated samples through the model and reports PASS or FAIL. It checks the model, not the keyboard. If the app was closed at the chosen time, the check runs when it opens later that day.
+
+The Start and Stop buttons overrule the schedule until its next change. The schedule runs inside the app, so the app must be running, for example in the tray. It needs no admin rights and does not use the Windows Task Scheduler.
+
+### Test page
+
+| Test | What happens | Expected |
+|---|---|---|
+| Automated typing | the app types a sentence at 10 ms per key | AUTOMATED |
+| Harder attack | the same sentence with random delays of 90 to 290 ms and 70 ms key holds | AUTOMATED, but **often missed** |
+| Held key | you hold Backspace for 5 seconds | no warning |
+| Normal human typing | you type freely, then click Finish | HUMAN |
+
+The automated tests press real keys, so they check the whole path from Windows to the model. They only type into the app's own test box and stop as soon as it loses the focus. Tests never lock the PC and are not added to History.
+
+**A FAIL on the harder attack is honest, not a bug.** With these delays and the standard sensitivity, a calculation with 2,000 generated runs caught about 4 in 10. Higher sensitivity catches more of them.
+
+### Sensitivity
+
+The levels change how sure the model must be before it warns. The model itself stays the same. Measured with the saved model on the 15 people kept out of its training:
+
+| Level | Warns from | `random-delay` caught | False alarms on humans |
+|---|---|---|---|
+| Low | 99% | 54.4% | 0.0% |
+| Standard | 80% | 77.1% | 0.1% |
+| High | 50% | 82.4% | 0.7% |
+
+### Where the app keeps its files
+
+`%APPDATA%\BadUSBGuard` holds `settings.json` and `badusb_guard_log.csv`. Damaged settings go back to their defaults, and the app tells you.
+
+### Command line
+
+The command line version still works as before, from source or with the exe:
 
 ```
+python badusb_guard.py                       watch the keyboard in the terminal
 python badusb_guard.py --simulate            classify generated samples
 python badusb_guard.py --simulate --popup    also show the warning window
 python badusb_guard.py --simulate --seed 1   the same samples every time
+
+.\badusb-guard.exe --cli                     opens its own console window
+.\badusb-guard.exe --simulate | Out-Host     Out-Host makes PowerShell wait for it
 ```
 
 The `demo-human` samples in this mode are generated too. They are not real typing and were not used for training.
 
-### Settings (`config.json`)
+### Settings of the command line version (`config.json`)
+
+The app has its own Settings page. On its first start it takes over the `config.json` and log that are next to the exe.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -85,7 +156,7 @@ The `demo-human` samples in this mode are generated too. They are not real typin
 | `min_confidence` | `0.8` | ignore detections less certain than this |
 | `check_whole_burst` | `true` | keep checking every 21 keys; `false` checks only the first 21 of each burst |
 | `alert_cooldown_seconds` | `10` | wait this long before responding again |
-| `log_file` | `"badusb_guard_log.csv"` | log file, next to the program |
+| `log_file` | `"badusb_guard_log.csv"` | log file of the command line version, next to the program |
 | `log_human_verdicts` | `false` | also log windows that were not a detection |
 
 ## Train the model
@@ -169,28 +240,23 @@ All rows are the decision tree, tested by person.
 
 ## Test on Windows
 
-Run these on your own PC, after starting `python badusb_guard.py`:
+Follow the [Windows manual test checklist](docs/windows-test-checklist.md). It covers the app, the tray, the schedule, the lock and the command line.
 
-1. **Automated typing.** Run `python tools/type_like_script.py`, then click inside an empty Notepad window. It types one harmless sentence at 10 ms per key. Expect a warning.
-2. **Human typing.** Type a few normal sentences. Expect HUMAN lines and few or no warnings.
-3. **Held key.** Hold Backspace for 5 seconds. Expect no warning.
-4. **Harder attack.** Run `python tools/type_like_script.py --delay-ms 90 --jitter-ms 200 --hold-ms 70`. It may be missed.
-5. **Lock.** Press "Lock this PC" in the warning, then try `"response": "lock"` in `config.json`.
-6. **Log.** Check that `badusb_guard_log.csv` holds only time, verdict and confidence.
+**Tested on Windows.** On 1 January 2027, automated typing was confirmed with the command line version 1.0.0 on a real Windows PC: the script typed into Notepad, the warning window appeared, and the console showed the AUTOMATED lines.
 
-**Tested on Windows.** On 1 January 2027, test 1 was confirmed on a real Windows PC: the script typed into Notepad, the warning window appeared, and the console showed the AUTOMATED lines.
+The app of version 1.1.0 has been tested with real key presses on a Linux test screen and with unit tests on Windows, but its window has not been checked on a Windows PC yet.
 
-Unit tests: `python -m pytest`
+Unit tests: `python -m pytest`. Tests that open a real window are skipped on GitHub Actions, because Tk does not start reliably there.
 
 ## Build the exe
 
 GitHub Actions builds it on every push (Actions tab, newest run, Artifacts). Pushing a version tag such as `v1.0.0` also creates a Release with the exe. To build it yourself on Windows:
 
 ```
-pyinstaller --onefile --console --name badusb-guard --add-data "models/badusb_model.joblib:models" --exclude-module pandas --exclude-module matplotlib badusb_guard.py
+pyinstaller --onefile --noconsole --name badusb-guard --icon assets/icon.ico --add-data "models/badusb_model.joblib:models" --add-data "results/report.txt:results" --add-data "assets/icon.ico:assets" --exclude-module pandas --exclude-module matplotlib badusb_guard_app.py
 ```
 
-The result is `dist\badusb-guard.exe`. Copy `config.json` next to it.
+The result is `dist\badusb-guard.exe`. `dist\badusb-guard.exe --selftest | Out-Host` checks that everything is inside. Copy `config.json` next to it if you use `--cli`.
 
 ## Ethical use
 
