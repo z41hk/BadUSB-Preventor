@@ -1,6 +1,6 @@
 # Windows manual test checklist
 
-Automatic tests cannot press keys in a real window, see the tray or lock a PC. Do these on your own Windows PC with the exe from `badusb-guard-windows.zip`. It takes about 40 minutes. Write PASS or FAIL next to each one.
+Automatic tests cannot press keys in a real window, see the tray or lock a PC. Do these on your own Windows PC with the exe from `badusb-guard-windows.zip`. It takes about 50 minutes. If you already tested version 2.0.0, do at least the part **Light and dark**. Write PASS or FAIL next to each one.
 
 Quit any older BadUSB Guard first.
 
@@ -93,6 +93,20 @@ Quit any older BadUSB Guard first.
 - [ ] **Export** and open the CSV file.
 - [ ] Open `%APPDATA%\BadUSBGuard\badusb_guard_log.csv`. It holds only time, verdict, confidence, reason and action.
 - [ ] **Clear history** asks first. "No" keeps everything, "Yes" empties the table.
+
+## Light and dark
+
+- [ ] **Settings > Appearance**: click **Dark**, **Light** and **Dark** again. The whole window changes at once, without a flicker or a restart.
+- [ ] The title bar of the main window changes as well.
+- [ ] Open every page in Dark and then in Light. Nothing is hard to read, and no part keeps the colours of the other theme. Also open a list on the History page.
+- [ ] Click **Clear history** and then **Cancel**, in both themes.
+- [ ] Choose **Dark**, quit and start the app. It is still dark. Do the same with **Light**.
+- [ ] Choose **Use Windows setting**. In Windows, open Settings > Personalisation > Colours and change **Choose your default app mode**. The app follows within about 2 seconds, title bar included.
+- [ ] On the same Windows page, change **Choose your default Windows mode** (this is the taskbar). The shield near the clock is clear on the light and on the dark taskbar. Check it while protected, off, paused and blocked.
+- [ ] **Keyboard lockdown in Dark:** attack as in "Keyboard block" above. The popup has a red header and a dark title bar, typing in Notepad does nothing, and the Dashboard shows a red **Keyboard blocked** with a countdown. Lock and unlock the PC. The keyboard works, and a second attack shows the popup and the block again.
+- [ ] Do the same once in Light. Then turn the block off, attack, and check the popup with **Ignore** in both themes. Turn the block on again.
+- [ ] **Scaling:** in Windows, open Settings > System > Display and choose 125%. Quit and start the app. Text is sharp, nothing is cut off, and the whole window fits on the screen. Do the same with 150%, then go back.
+- [ ] Press **Tab** a few times. The menu items show an outline, and Space opens the page. Tab never reaches Start, Stop, Pause or the protection settings.
 
 ## Command line
 

@@ -10,7 +10,7 @@ University project for BAXI 1113 Artificial Intelligence, Cluster 2: AI for Cybe
 
 ## Features
 
-Version 2.0.0 is a normal Windows app with a window and a tray icon. You do not need PowerShell. What is new is in the [changelog](CHANGELOG.md).
+Version 2.1.0 is a normal Windows app with a window and a tray icon. You do not need PowerShell. What is new is in the [changelog](CHANGELOG.md).
 
 - **Live protection** with a clear status, counters and the latest verdicts
 - **A reason for every warning**, such as "keys released too quickly"
@@ -19,6 +19,7 @@ Version 2.0.0 is a normal Windows app with a window and a tray icon. You do not 
 - **Tests inside the app**, with a report you can export, and a safe 5-second Lockdown demo
 - **History** of detections with filters and export
 - **Settings** for the response, lockdown, sensitivity, start with Windows and the tray
+- **Light and dark theme** that follows Windows, or your own choice
 - **Private**: only key timings are used, and nothing you type is stored or sent
 - **Command line version** for scripts and demos
 
@@ -27,12 +28,15 @@ Version 2.0.0 is a normal Windows app with a window and a tray icon. You do not 
 <!-- Replace each picture with a screenshot from a real Windows PC. Keep the same file names. -->
 *These pictures are placeholders. They were made on a Linux test screen with sample data, so the window looks a little different on Windows.*
 
-| | |
-|---|---|
-| **Dashboard**<br>![Dashboard with a green Protected card](docs/ui-dashboard.png) | **Test page**<br>![Test page with PASS results](docs/ui-test.png) |
-| **Warning popup**<br>![Warning window with a Lock button and a countdown](docs/ui-warning.png) | **Keyboard blocked**<br>![Dashboard with a red Keyboard blocked card](docs/ui-blocked.png) |
-| **Schedule**<br>![Schedule page with chosen times](docs/ui-schedule.png) | **History**<br>![History page with a table of detections](docs/ui-history.png) |
-| **Settings**<br>![Settings page](docs/ui-settings.png) | |
+| | Light | Dark |
+|---|---|---|
+| **Dashboard** | ![Dashboard with a green Protected card, light](docs/ui-dashboard.png) | ![Dashboard with a green Protected card, dark](docs/ui-dashboard-dark.png) |
+| **Test page** | ![Test page with results, light](docs/ui-test.png) | ![Test page with results, dark](docs/ui-test-dark.png) |
+| **History** | ![History page with a table of detections, light](docs/ui-history.png) | ![History page with a table of detections, dark](docs/ui-history-dark.png) |
+| **Settings** | ![Settings page, light](docs/ui-settings.png) | ![Settings page, dark](docs/ui-settings-dark.png) |
+| **Schedule** | ![Schedule page with chosen times, light](docs/ui-schedule.png) | ![Schedule page with chosen times, dark](docs/ui-schedule-dark.png) |
+| **Warning popup** | ![Warning window with a red header and a Lock button, light](docs/ui-warning.png) | ![Warning window with a red header and a Lock button, dark](docs/ui-warning-dark.png) |
+| **Keyboard blocked** | ![Dashboard with a red Keyboard blocked card, light](docs/ui-blocked.png) | ![Dashboard with a red Keyboard blocked card, dark](docs/ui-blocked-dark.png) |
 
 ## Demo of the command line version
 
@@ -120,6 +124,14 @@ Settings: "Block keyboard when automated typing is detected" is on, and "Allow I
 If you turn the block off, the warning comes at most once every 3 seconds. A detection inside those 3 seconds is not lost: its warning appears as soon as they are over.
 
 The app uses its own small Windows keyboard hook for this (`src/service/keyboard_hook.py`). It only notes the time and answers "let it through" or "stop it". A watchdog checks that the hook is still alive after unlocking, after sleep and about every 30 seconds while you use the PC. If Windows dropped it, the Dashboard shows "Protection interrupted, restarting..." until it works again.
+
+### Light and dark
+
+**Settings > Appearance** has three choices: Light, Dark and Use Windows setting, which is the default. With the default, the app also changes when you change Windows, within about 2 seconds. Your choice is saved.
+
+All colours are in one file, [`src/ui/palette.py`](src/ui/palette.py), once for light and once for dark. Tests check that no other window file holds a colour and that all text is easy to read (WCAG AA). The "Save as" window belongs to Windows and has its own colours.
+
+Harmless controls, such as the menu, can be used with Tab and Space. Everything that stops or weakens the protection is mouse only, so that a fake keyboard cannot use it.
 
 ### Schedule
 
@@ -233,7 +245,7 @@ With the 80% confidence limit of the live program, the saved tree raises an aler
 
 ## How the model was improved
 
-These changes were made for v1.0.0. Version 2.0.0 uses the same model.
+These changes were made for v1.0.0. Newer versions use the same model.
 
 All rows are the decision tree, tested by person.
 
@@ -277,6 +289,7 @@ Follow the [Windows manual test checklist](docs/windows-test-checklist.md). It c
 
 - **1 January 2027, version 1.0.0:** the script typed into Notepad, the warning window appeared, and the console showed the AUTOMATED lines.
 - **2 January 2027, the app of version 2.0.0:** the keyboard lockdown, the warning popup, the tray, locking and unlocking, and the Test page passed the manual tests.
+- **Version 2.1.0** changed only the look. Dark title bars, tray icons, the live switch and display scaling still need the checklist on a real PC.
 
 On every push, GitHub's Windows machine also checks with real key presses that the hook hears keys, blocks them, and lets go when the time is over or the app is killed.
 
@@ -284,7 +297,7 @@ Unit tests: `python -m pytest`. Tests that open a real window are skipped on Git
 
 ## Build the exe
 
-GitHub Actions builds it on every push (Actions tab, newest run, Artifacts). Pushing a version tag such as `v2.0.0` also creates a Release with the zip, the exe, their SHA-256 checksums and the text of [`RELEASE_NOTES.md`](RELEASE_NOTES.md). Change the version in `src/version.py` first; the tests name every other file that must match. To build it yourself on Windows:
+GitHub Actions builds it on every push (Actions tab, newest run, Artifacts). Pushing a version tag such as `v2.1.0` also creates a Release with the zip, the exe, their SHA-256 checksums and the text of [`RELEASE_NOTES.md`](RELEASE_NOTES.md). Change the version in `src/version.py` first; the tests name every other file that must match. To build it yourself on Windows:
 
 ```
 pyinstaller --onefile --noconsole --name badusb-guard --icon assets/icon.ico --version-file packaging/version_info.txt --add-data "models/badusb_model.joblib:models" --add-data "results/report.txt:results" --add-data "assets/icon.ico:assets" --exclude-module pandas --exclude-module matplotlib badusb_guard_app.py

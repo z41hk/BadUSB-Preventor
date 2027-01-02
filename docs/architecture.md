@@ -19,6 +19,7 @@ flowchart TB
         SCHED[Schedule engine]
         TESTS[Typing tests<br/>and self-check]
         STORE[Settings store]
+        LOOK[Light or dark]
         HIST[History reader]
     end
     subgraph CORE["Detection: unchanged model"]
@@ -44,6 +45,8 @@ flowchart TB
     LOG --> HIST --> PAGES
     STORE <--> JSON[("settings.json")]
     GUARD <--> STORE
+    STORE --> LOOK
+    REG([Windows theme setting]) --> LOOK --> PAGES
 ```
 
 Both files are in `%APPDATA%\BadUSBGuard`.
@@ -94,11 +97,18 @@ tkinter may only be used from the main thread. The other threads put messages in
 | `src/service/history.py` | Reads, filters, exports and clears the log. |
 | `src/service/typing_tests.py`, `self_check.py` | The tests, their PASS or FAIL rules and the report. |
 | `src/service/startup.py`, `single_instance.py` | Start with Windows, and only one app at a time. |
-| `src/ui/` | One file per page, plus the theme, icons, tray and warning window. |
+| `src/service/appearance.py` | Light or dark: the choice in Settings, or else what Windows says in the registry. |
+| `src/ui/` | One file per page, plus the icons, tray, questions and warning window. |
+| `src/ui/palette.py` | Every colour by name, once for light and once for dark. |
+| `src/ui/theme.py` | Makes the widgets and switches all of them to the other theme. |
+| `src/ui/title_bar.py` | Asks Windows for a dark title bar. |
 
 ## Decisions
 
 - **plain tkinter, not customtkinter.** Flat colours and our own switch pictures already give a modern look. customtkinter would add another library and more megabytes for rounded corners.
+- **Widgets know names, not colours.** A button remembers "danger", not a red. To switch the theme, the app goes through all widgets once and looks each name up in the other palette. No restart, and Tk draws only at the end, so nothing flickers.
+- **No extra timer for the Windows theme.** The existing repeating timer also looks at the registry every 2 seconds.
+- **Protection controls are mouse only.** Otherwise a BadUSB device could press Stop with Tab and Space.
 - **Our own keyboard hook, not pynput.** pynput's callback also works out which key it was, hides a refused hook and cannot be asked whether it still lives. Ours reads only the time and one answer. The command line version still uses pynput.
 - **Only presses are stopped, never releases.** A Shift key that was down before the block would otherwise stay pressed for every program.
 - **The time limit is checked inside the hook.** The keyboard comes back on time even if the rest of the app hangs.
