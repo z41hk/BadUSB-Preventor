@@ -2,15 +2,15 @@
 import queue
 import sys
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog
 
 from src.alert import lock_workstation
 from src.classifier import Classifier, resource_path
-from src.service import startup
+from src.service import appearance, startup
 from src.service.guard import Guard
 from src.service.settings import SettingsStore
 from src.service.single_instance import SingleInstance
-from src.ui import theme
+from src.ui import dialog, theme, title_bar
 from src.ui.about_page import AboutPage
 from src.ui.dashboard import DashboardPage
 from src.ui.history_page import HistoryPage
@@ -31,61 +31,62 @@ class App:
         self.messages = queue.SimpleQueue()  # from the tray and the test thread
         self.warning, self.tray, self.page = None, None, None
         self.told_about_tray = False
-        theme.set_up(root)
+        self.polls = 0
+        theme.set_up(root, appearance.theme_for(guard.settings.theme))
         root.title(f"BadUSB Guard {VERSION}")
-        root.geometry(f"{px(1020)}x{px(720)}")
+        # At 150% the usual size can be larger than the screen.
+        root.geometry(f"{min(px(1020), root.winfo_screenwidth() - px(40))}x"
+                      f"{min(px(720), root.winfo_screenheight() - px(90))}")
         root.minsize(px(820), px(560))
-        root.iconphoto(True, theme.picture("app", lambda: theme.icons.shield(256, theme.BLUE)))
+        root.iconphoto(True, theme.picture("app", lambda: theme.icons.logo(256)))
         root.protocol("WM_DELETE_WINDOW", self.close_window)
         root.report_callback_exception = self.unexpected
         self.build()
         try:
-            self.tray = make_tray(self.messages)
+            self.tray = make_tray(self.messages, appearance.taskbar_theme())
         except Exception:  # without a tray the app is still useful
             self.notice("The tray icon could not be shown, so closing the window quits "
                         "BadUSB Guard.")
         root.bind_all("<MouseWheel>", lambda e: self.page.scroll(-1 if e.delta > 0 else 1))
+        root.bind_all("<FocusIn>", lambda e: self.page.reveal(e.widget))
         self.open_page("Dashboard")
+        title_bar.match(root, theme.name == "dark")
         self.repeater = theme.Repeater(root, 100, self.poll)
 
     def build(self):
-        side = tk.Frame(self.root, bg=theme.SIDEBAR, width=px(200))
+        side = theme.frame(self.root, theme.SIDEBAR, width=px(200))
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-        name = tk.Frame(side, bg=theme.SIDEBAR)
+        name = theme.frame(side, theme.SIDEBAR)
         name.pack(fill="x", padx=px(16), pady=px(22))
-        tk.Label(name, image=theme.picture("logo", lambda: theme.icons.shield(
-            px(34), theme.BLUE)), bg=theme.SIDEBAR).pack(side="left", padx=(0, px(10)))
-        theme.label(name, "BadUSB Guard", 12, "bold", "white").pack(side="left")
-        main = tk.Frame(self.root, bg=theme.BACKGROUND)
+        theme.label(name, image=theme.picture("logo", lambda: theme.icons.logo(px(34)))).pack(
+            side="left", padx=(0, px(10)))
+        theme.label(name, "BadUSB Guard", 12, "bold", theme.SIDEBAR_STRONG).pack(side="left")
+        main = theme.frame(self.root, theme.BACKGROUND)
         main.pack(side="left", fill="both", expand=True)
 
-        self.notice_bar = tk.Frame(main, bg="#fff4d6")
+        self.notice_bar = theme.frame(main, theme.WARNING_NOTICE)
         self.notice_text = theme.wrapped(self.notice_bar, "", 10, theme.TEXT)
-        theme.button(self.notice_bar, "Dismiss", self.hide_notice, None, 9).pack(
+        theme.button(self.notice_bar, "Dismiss", self.hide_notice, theme.SURFACE, 9,
+                     keyboard=True).pack(
             side="right", padx=px(12), pady=px(6))
         self.notice_text.pack(side="left", fill="x", expand=True, padx=px(16), pady=px(8))
 
-        self.holder = tk.Frame(main, bg=theme.BACKGROUND)
+        self.holder = theme.frame(main, theme.BACKGROUND)
         self.holder.pack(fill="both", expand=True)
         self.pages, self.menu = {}, {}
         for page_class in PAGES:
             title = page_class.title
             self.pages[title] = page_class(self.holder, self)
-            self.menu[title] = tk.Button(
-                side, text=f"   {title}", compound="left", anchor="w", font=theme.font(11),
+            self.menu[title] = theme.button(
+                side, f"   {title}", lambda t=title: self.open_page(t), theme.SIDEBAR,
+                keyboard=True, font=theme.font(11), compound="left", anchor="w",
                 image=theme.picture(("menu", title), lambda t=title: theme.icons.menu_icon(
-                    t, px(18), theme.SIDEBAR_TEXT)),
-                bg=theme.SIDEBAR, fg=theme.SIDEBAR_TEXT, activeforeground="white",
-                activebackground=theme.SIDEBAR_CHOSEN, relief="flat", bd=0, highlightthickness=0,
-                padx=px(18), pady=px(10), takefocus=0, cursor="hand2",
-                command=lambda t=title: self.open_page(t))
+                    t, px(18), theme.colour(theme.SIDEBAR_TEXT))), padx=px(18), pady=px(9))
             self.menu[title].pack(fill="x")
-        tk.Button(side, text="Quit", command=self.quit, font=theme.font(9), bg=theme.SIDEBAR,
-                  fg=theme.SIDEBAR_TEXT, activebackground=theme.SIDEBAR_CHOSEN,
-                  activeforeground="white", relief="flat", bd=0, highlightthickness=0,
-                  takefocus=0, cursor="hand2").pack(side="bottom", pady=(0, px(14)))
-        theme.label(side, f"Version {VERSION}", 9, colour="#8ea3bb").pack(side="bottom")
+        theme.button(side, "Quit", self.quit, theme.SIDEBAR, font=theme.font(9), pady=px(3)).pack(
+            side="bottom", pady=(0, px(14)))
+        theme.label(side, f"Version {VERSION}", 9, colour=theme.SIDEBAR_MUTED).pack(side="bottom")
 
     # --- called by the pages -----------------------------------------------------------
 
@@ -97,7 +98,8 @@ class App:
         self.page = self.pages[title]
         self.page.pack(fill="both", expand=True)
         for name, button in self.menu.items():
-            button["bg"] = theme.SIDEBAR_CHOSEN if name == title else theme.SIDEBAR
+            button.fill = theme.SIDEBAR_ACTIVE if name == title else theme.SIDEBAR
+            theme.dress(button)
         self.page.shown()
         self.refresh()
 
@@ -112,9 +114,20 @@ class App:
     def tray_works(self):
         return bool(self.tray and self.tray.works())
 
+    def match_theme(self):
+        """Follow the choice in Settings and, if that says so, Windows."""
+        wanted = appearance.theme_for(self.guard.settings.theme)
+        if wanted != theme.name:
+            theme.use_theme(self.root, wanted)
+            for window in theme.everything_in(self.root):
+                if isinstance(window, (tk.Tk, tk.Toplevel)):
+                    title_bar.match(window, wanted == "dark")
+        if self.tray:
+            self.tray.match_taskbar(appearance.taskbar_theme())
+
     def notice(self, text, good=False):
-        colour = "#dff3e6" if good else "#fff4d6"
-        self.notice_bar["bg"] = self.notice_text["bg"] = colour
+        for part in (self.notice_bar, self.notice_text):
+            theme.paint(part, bg=theme.GOOD_NOTICE if good else theme.WARNING_NOTICE)
         self.notice_text["text"] = text
         self.notice_bar.pack(fill="x", before=self.holder)
 
@@ -130,9 +143,8 @@ class App:
             self.notice(f"{problem}. ({error.strerror or error})")
             return False
 
-    def ask(self, title, question):
-        return messagebox.askyesno(title, question, parent=self.root, default="no",
-                                   icon="warning")
+    def ask(self, title, question, yes):
+        return dialog.ask(self.root, title, question, yes)
 
     def ask_save_path(self, name, kinds):
         return filedialog.asksaveasfilename(parent=self.root, initialfile=name, filetypes=kinds,
@@ -150,6 +162,9 @@ class App:
                 if self.repeater.stopped:
                     return  # that was Quit
         self.refresh()
+        self.polls += 1
+        if self.polls % 20 == 0:  # every 2 seconds, without a timer of its own
+            self.match_theme()
 
     def receive(self, kind, value):
         if kind == "activity":
@@ -196,6 +211,8 @@ class App:
     def warn(self, activity):
         """Show a fresh popup. If that fails, the tray and the main window still tell."""
         self.close_warning()
+        if self.root.grab_current():  # an open question must not hold the mouse
+            self.root.grab_current().grab_release()
         demo, blocked = self.guard.alerts.demo, self.guard.alerts.blocked
         try:
             self.warning = WarningWindow(
@@ -274,7 +291,10 @@ def sharp_on_high_resolution():
         import ctypes
 
         try:
-            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+            try:
+                ctypes.windll.shcore.SetProcessDpiAwareness(1)
+            except (AttributeError, OSError):  # Windows 8 and older
+                ctypes.windll.user32.SetProcessDPIAware()
             # Own taskbar icon and notifications, also when run from source
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("BadUSBGuard.App")
         except (AttributeError, OSError):

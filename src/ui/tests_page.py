@@ -9,7 +9,8 @@ from src.service.typing_tests import (
 from src.ui import theme
 from src.ui.theme import px
 
-OUTCOME_COLOURS = {"PASS": theme.GREEN, "FAIL": theme.RED, "NOT FINISHED": theme.AMBER}
+OUTCOME_COLOURS = {"PASS": theme.SUCCESS_TEXT, "FAIL": theme.DANGER_TEXT,
+                   "NOT FINISHED": theme.WARNING_TEXT}
 IDLE = "Press Run next to a test. Typing in this box only counts while a test is running."
 
 
@@ -31,7 +32,8 @@ class TestsPage(theme.Page):
         super().__init__(parent, app)
         self.run, self.waiting, self.results = None, [], {}
         self.box_has_focus, self.our_window = False, None
-        self.export_button = theme.button(self.heading, "Export report", self.export, None)
+        self.export_button = theme.button(self.heading, "Export report", self.export,
+                                          theme.SURFACE, keyboard=True)
         self.export_button.pack(side="right")
         self.all_button = theme.button(self.heading, "Run all tests",
                                        lambda: self.start(list(TESTS)))
@@ -40,38 +42,42 @@ class TestsPage(theme.Page):
         box = theme.card(self.body, "Test box")
         self.instruction = theme.wrapped(box, IDLE)
         self.instruction.pack(fill="x", pady=(0, px(6)))
-        self.text = tk.Text(box, height=4, wrap="word", font=theme.font(11), relief="flat",
-                            bg="#f8fafd", fg=theme.TEXT, insertbackground=theme.TEXT,
-                            highlightthickness=2, highlightbackground=theme.BORDER,
-                            highlightcolor=theme.BLUE, padx=px(8), pady=px(6), undo=False)
+        self.text = theme.paint(
+            tk.Text(box, height=4, wrap="word", font=theme.font(11), relief="flat",
+                    highlightthickness=2, padx=px(8), pady=px(6), undo=False),
+            bg=theme.TEST_BOX, fg=theme.TEXT, insertbackground=theme.TEXT,
+            selectbackground=theme.ROW_SELECTED, selectforeground=theme.TEXT,
+            highlightbackground=theme.BORDER, highlightcolor=theme.ACCENT_TEXT)
         self.text.pack(fill="x")
         self.text.bind("<FocusIn>", lambda _e: self.set_focus(True))
         self.text.bind("<FocusOut>", lambda _e: self.set_focus(False))
-        line = tk.Frame(box, bg=theme.CARD)
+        line = theme.frame(box)
         line.pack(fill="x", pady=(px(8), 0))
-        self.finish_button = theme.button(line, "Finish", self.finish, theme.GREEN)
+        self.finish_button = theme.button(line, "Finish", self.finish, theme.SUCCESS)
         self.finish_button.pack(side="left")
-        self.cancel_button = theme.button(line, "Cancel", self.cancel, None)
+        self.cancel_button = theme.button(line, "Cancel", self.cancel, theme.SURFACE)
         self.cancel_button.pack(side="left", padx=px(8))
         self.progress = theme.label(line, colour=theme.MUTED)
         self.progress.pack(side="left", padx=px(6))
 
         self.rows = {test.key: self.build_row(test) for test in TESTS}
         self.build_demo()
-        self.summary = theme.wrapped(self.body, "Tests never block the keyboard, never lock the "
-                                                "PC and are not added to History. What you type here is not kept.", 9)
+        self.summary = theme.wrapped(self.body, "Tests never block the keyboard, never lock "
+                                     "the PC and are not added to History. What you type here "
+                                     "is not kept.", 9)
         self.summary.pack(fill="x", pady=(0, px(14)))
         self.show_buttons()
 
     def build_row(self, test):
         box = theme.card(self.body, pady=(0, px(10)))
-        right = tk.Frame(box, bg=theme.CARD)
+        right = theme.frame(box)
         right.pack(side="right", padx=(px(12), 0))
+        # Mouse only: live protection rests during a test, so a fake keyboard must not start one.
         run = theme.button(right, "Run", lambda: self.start([test]), width=7)
         run.pack(side="right")
         outcome = theme.label(right, "", 11, "bold")
         outcome.pack(side="right", padx=px(12))
-        left = tk.Frame(box, bg=theme.CARD)
+        left = theme.frame(box)
         left.pack(side="left", fill="x", expand=True)
         theme.label(left, test.title, 11, "bold").pack(fill="x")
         theme.wrapped(left, f"{test.about} Expected: {test.expected}.", 9).pack(fill="x")
@@ -80,7 +86,7 @@ class TestsPage(theme.Page):
 
     def build_demo(self):
         box = theme.card(self.body, pady=(0, px(10)))
-        self.demo_button = theme.button(box, "Lockdown demo", self.demo, theme.RED)
+        self.demo_button = theme.button(box, "Lockdown demo", self.demo, theme.DANGER)
         self.demo_button.pack(side="right", padx=(px(12), 0))
         theme.label(box, "Lockdown demo", 11, "bold").pack(fill="x")
         theme.wrapped(box, f"Really blocks the keyboard, but only for {DEMO_SECONDS} seconds. "
@@ -100,8 +106,10 @@ class TestsPage(theme.Page):
         self.text.delete("1.0", "end")
         if test.expected == "NO WARNING":
             self.text.insert("1.0", TEXT * 4)  # something for Backspace to delete
-        self.instruction.configure(text=f"{test.title}: {test.instruction}", fg=theme.BLUE)
-        self.rows[test.key][1].configure(text="Running", fg=theme.BLUE)
+        self.instruction["text"] = f"{test.title}: {test.instruction}"
+        self.rows[test.key][1]["text"] = "Running"
+        for words in (self.instruction, self.rows[test.key][1]):
+            theme.paint(words, fg=theme.ACCENT_TEXT)
         self.canvas.yview_moveto(0)
         self.text.focus_force()
         self.text.update_idletasks()
@@ -146,7 +154,8 @@ class TestsPage(theme.Page):
         self.run = None
         self.results[result.test.key] = result
         _, outcome, detail = self.rows[result.test.key]
-        outcome.configure(text=result.outcome, fg=OUTCOME_COLOURS[result.outcome])
+        outcome["text"] = result.outcome
+        theme.paint(outcome, fg=OUTCOME_COLOURS[result.outcome])
         said = ("" if result.confidence is None else
                 f"The model said {result.verdict} with {result.confidence_text} confidence. ")
         detail["text"] = said + result.detail
@@ -158,7 +167,8 @@ class TestsPage(theme.Page):
 
     def reset_box(self):
         self.text.delete("1.0", "end")  # do not keep what was typed
-        self.instruction.configure(text=IDLE, fg=theme.MUTED)
+        self.instruction["text"] = IDLE
+        theme.paint(self.instruction, fg=theme.MUTED)
         self.progress["text"] = ""
         self.show_buttons()
 

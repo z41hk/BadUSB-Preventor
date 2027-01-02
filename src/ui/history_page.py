@@ -19,18 +19,17 @@ class HistoryPage(theme.Page):
     def __init__(self, parent, app):
         super().__init__(parent, app)
         self.shown_items, self.outdated = [], False
-        theme.button(self.heading, "Clear history", self.clear, None).pack(side="right")
-        theme.button(self.heading, "Export", self.export).pack(side="right", padx=px(8))
+        theme.button(self.heading, "Clear history", self.clear, theme.SURFACE).pack(side="right")
+        theme.button(self.heading, "Export", self.export, keyboard=True).pack(
+            side="right", padx=px(8))
         box = theme.card(self.body, fill="both", expand=True, pady=(0, 0))
-        line = tk.Frame(box, bg=theme.CARD)
+        line = theme.frame(box)
         line.pack(fill="x", pady=(0, px(10)))
         self.period, self.verdict = tk.StringVar(value="All time"), tk.StringVar(
             value="All verdicts")
         for variable, choices in ((self.period, PERIODS), (self.verdict, VERDICTS)):
-            menu = ttk.Combobox(line, textvariable=variable, values=list(choices), width=14,
-                                state="readonly")
-            menu.pack(side="left", padx=(0, px(8)))
-            menu.bind("<<ComboboxSelected>>", lambda _e: self.load())
+            theme.combobox(line, variable, list(choices), self.load).pack(
+                side="left", padx=(0, px(8)))
         theme.label(line, "Reason or action", 9, colour=theme.MUTED).pack(
             side="left", padx=(px(6), px(6)))
         self.search = tk.StringVar()
@@ -89,6 +88,6 @@ class HistoryPage(theme.Page):
 
     def clear(self):
         if self.app.ask("Clear history", "Delete all past detections from this PC? "
-                                         "This cannot be undone."):
+                                         "This cannot be undone.", "Delete all"):
             self.app.attempt("The history could not be cleared", self.guard.clear_history)
             self.load()

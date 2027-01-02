@@ -30,22 +30,22 @@ class DashboardPage(theme.Page):
             ("confidence", "Confidence", 100), ("reason", "Reason", 320)), height=4)
 
     def build_status(self):
-        outer = tk.Frame(self.body, bg=theme.CARD, highlightthickness=1,
-                         highlightbackground=theme.BORDER)
+        outer = theme.paint(theme.frame(self.body, highlightthickness=1),
+                            highlightbackground=theme.BORDER)
         outer.pack(fill="x", pady=(0, px(14)))
-        self.stripe = tk.Frame(outer, width=px(8), bg=theme.GREY)
+        self.stripe = theme.frame(outer, theme.NEUTRAL, width=px(8))
         self.stripe.pack(side="left", fill="y")
-        self.shield = tk.Label(outer, bg=theme.CARD)
+        self.shield = theme.label(outer)
         self.shield.pack(side="left", padx=px(22), pady=px(20))
-        buttons = tk.Frame(outer, bg=theme.CARD)
+        buttons = theme.frame(outer)
         buttons.pack(side="right", padx=px(22))
         self.main_button = theme.button(buttons, "Start protection", self.toggle, size=13,
                                         width=16)
         self.main_button.pack(fill="x", ipady=px(6))
         self.pause_button = theme.button(buttons, "Pause for 15 minutes", self.pause_or_unblock,
-                                         None, 9)
+                                         theme.SURFACE, 9)
         self.pause_button.pack(fill="x", pady=(px(8), 0))
-        words = tk.Frame(outer, bg=theme.CARD)
+        words = theme.frame(outer)
         words.pack(side="left", fill="x", expand=True)
         self.status_title = theme.label(words, size=20, weight="bold")
         self.status_title.pack(fill="x")
@@ -53,13 +53,13 @@ class DashboardPage(theme.Page):
         self.status_detail.pack(fill="x")
 
     def build_counters(self):
-        row = tk.Frame(self.body, bg=theme.BACKGROUND)
+        row = theme.frame(self.body, theme.BACKGROUND)
         row.pack(fill="x")
         self.values = {}
-        tiles = (("total", "Windows analysed", theme.TEXT), ("HUMAN", "Human", theme.GREEN),
-                 ("AUTOMATED", "Automated", theme.RED), ("last", "Last detection", theme.TEXT))
+        tiles = (("total", "Windows analysed", theme.TEXT), ("HUMAN", "Human", theme.SUCCESS_TEXT),
+                 ("AUTOMATED", "Automated", theme.DANGER_TEXT), ("last", "Last detection", theme.TEXT))
         for column, (key, name, colour) in enumerate(tiles):
-            cell = tk.Frame(row, bg=theme.BACKGROUND)
+            cell = theme.frame(row, theme.BACKGROUND)
             cell.grid(row=0, column=column, sticky="nsew",
                       padx=(0, px(12) if column < len(tiles) - 1 else 0))
             row.columnconfigure(column, weight=1, uniform="tiles")
@@ -87,13 +87,14 @@ class DashboardPage(theme.Page):
         if status.state != self.state:
             self.state = status.state
             colour = theme.STATE_LOOK[status.state][0]
-            self.stripe["bg"] = self.status_title["fg"] = colour
+            theme.paint(self.stripe, bg=colour)
+            theme.paint(self.status_title, fg=theme.WORDS[colour])
             self.shield["image"] = theme.shield(76, status.state)
             blocked, running = status.state == "blocked", status.state in RUNNING
             theme.set_button(self.main_button, True,
                              "Lock this PC" if blocked else
                              "Stop protection" if running else "Start protection",
-                             theme.RED if running or blocked else theme.GREEN)
+                             theme.DANGER if running or blocked else theme.SUCCESS)
             # Unblocking belongs to the tray menu. It is only here if there is no tray.
             unblock = blocked and not self.app.tray_works()
             theme.set_button(self.pause_button, status.state == "on" or unblock,

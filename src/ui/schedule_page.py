@@ -47,29 +47,32 @@ class SchedulePage(theme.Page):
             ttk.Radiobutton(box, text=f"  {name}", value=mode, variable=self.mode,
                             command=self.mode_chosen, takefocus=0).pack(anchor="w")
             theme.wrapped(box, about, 9).pack(fill="x", padx=(px(24), 0))
-        self.times = tk.Frame(box, bg=theme.CARD)
-        self.rows = tk.Frame(self.times, bg=theme.CARD)
+        self.times = theme.frame(box)
+        self.rows = theme.frame(self.times)
         self.rows.pack(fill="x", pady=(px(10), 0))
         theme.label(self.times, "Add a time", 10, "bold").pack(fill="x", pady=(px(10), px(2)))
-        form = tk.Frame(self.times, bg=theme.CARD)
+        form = theme.frame(self.times)
         form.pack(fill="x")
         self.days = []
         for number, day in enumerate(DAYS):
             chosen = tk.BooleanVar(value=number < 5)
             self.days.append(chosen)
-            tk.Checkbutton(
+            theme.paint(tk.Checkbutton(
                 form, text=day, variable=chosen, indicatoron=False, font=theme.font(9),
-                bg="#e9eef5", fg=theme.TEXT, selectcolor="#bcd5fb", activebackground="#dbe8fd",
-                relief="flat", bd=0, offrelief="flat", padx=px(9), pady=px(5), takefocus=0,
-                cursor="hand2").pack(side="left", padx=(0, px(4)))
-        line = tk.Frame(self.times, bg=theme.CARD)
+                relief="flat", bd=0, offrelief="flat", padx=px(9), pady=px(5),
+                highlightthickness=max(px(1), 1), cursor="hand2"),
+                bg=theme.CHIP, fg=theme.TEXT, selectcolor=theme.CHIP_CHOSEN,
+                activebackground=theme.ROW_SELECTED, activeforeground=theme.TEXT,
+                highlightbackground=theme.SURFACE, highlightcolor=theme.TEXT,
+                ).pack(side="left", padx=(0, px(4)))
+        line = theme.frame(self.times)
         line.pack(fill="x", pady=(px(8), 0))
         self.start, self.end = tk.StringVar(value="09:00"), tk.StringVar(value="17:00")
         for name, variable in (("From", self.start), ("to", self.end)):
             theme.label(line, name).pack(side="left", padx=(0, px(6)))
             ttk.Entry(line, textvariable=variable, width=7).pack(side="left", padx=(0, px(8)))
         theme.button(line, "Add", self.add_window).pack(side="left", padx=px(6))
-        self.error = theme.wrapped(self.times, "", 9, theme.RED)
+        self.error = theme.wrapped(self.times, "", 9, theme.DANGER_TEXT)
         self.error.pack(fill="x", pady=(px(4), 0))
         theme.wrapped(self.times, "Use 24-hour time. If the end is earlier than the start, such "
                                   "as 22:00 to 06:00, protection runs until the next "
@@ -103,10 +106,11 @@ class SchedulePage(theme.Page):
         for old in self.rows.winfo_children():
             old.destroy()
         for window in self.schedule.windows:
-            row = tk.Frame(self.rows, bg="#f3f6fa")
+            row = theme.frame(self.rows, theme.BACKGROUND)
             row.pack(fill="x", pady=(0, px(5)))
             theme.label(row, window.describe()).pack(side="left", padx=px(10), pady=px(5))
-            theme.button(row, "Remove", lambda w=window: self.remove_window(w), None, 9
+            theme.button(row, "Remove", lambda w=window: self.remove_window(w),
+                         theme.SURFACE, 9
                          ).pack(side="right", padx=px(4), pady=px(3))
         if not self.schedule.windows:
             theme.label(self.rows, "No times yet.", colour=theme.MUTED).pack(fill="x")
@@ -118,7 +122,7 @@ class SchedulePage(theme.Page):
                            "so this takes the place of a scheduled scan. It checks the model "
                            "only. Use the Test page to check the keyboard as well."
                       ).pack(fill="x")
-        line = tk.Frame(box, bg=theme.CARD)
+        line = theme.frame(box)
         line.pack(fill="x", pady=(px(8), 0))
         self.check_on = tk.BooleanVar(value=self.schedule.self_check_on)
         self.check_time = tk.StringVar(value=self.schedule.self_check_time)
@@ -128,8 +132,9 @@ class SchedulePage(theme.Page):
         entry.pack(side="left", padx=px(8))
         entry.bind("<Return>", lambda _e: self.self_check_changed())
         entry.bind("<FocusOut>", lambda _e: self.self_check_changed())
-        theme.button(line, "Run now", self.guard.self_check, None).pack(side="left", padx=px(6))
-        self.check_error = theme.wrapped(box, "", 9, theme.RED)
+        theme.button(line, "Run now", self.guard.self_check, theme.SURFACE, keyboard=True).pack(
+            side="left", padx=px(6))
+        self.check_error = theme.wrapped(box, "", 9, theme.DANGER_TEXT)
         self.check_error.pack(fill="x")
         self.check_result = theme.label(box, weight="bold")
         self.check_result.pack(fill="x")
@@ -153,17 +158,19 @@ class SchedulePage(theme.Page):
         settings = self.guard.settings
         last = settings.last_self_check_time()
         if last is None:
-            self.check_result.configure(text="Not run yet.", fg=theme.MUTED)
+            self.check_result["text"] = "Not run yet."
+            theme.paint(self.check_result, fg=theme.MUTED)
             return
         good = settings.last_self_check_result == "PASS"
-        self.check_result.configure(
-            text=f"Last check {friendly_time(last, datetime.now())}: "
-                 f"{settings.last_self_check_result}", fg=theme.GREEN if good else theme.RED)
+        self.check_result["text"] = (f"Last check {friendly_time(last, datetime.now())}: "
+                                     f"{settings.last_self_check_result}")
+        theme.paint(self.check_result, fg=theme.SUCCESS_TEXT if good else theme.DANGER_TEXT)
         if result:
             self.check_detail["text"] = "\n".join(result.lines)
 
     def refresh(self, status):
-        self.now_title.configure(text=status.title, fg=theme.STATE_LOOK[status.state][0])
+        self.now_title["text"] = status.title
+        theme.paint(self.now_title, fg=theme.WORDS[theme.STATE_LOOK[status.state][0]])
         self.now_detail["text"] = status.detail
         now = datetime.now()
         lines = [f"{'Next start' if starts else 'Next stop'}: {friendly_time(moment, now)}"

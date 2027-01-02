@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from src.service import startup
+from src.service.appearance import CHOICES
 from src.service.settings import RESPONSES, SENSITIVITY
 from src.ui import theme
 from src.ui.theme import px
@@ -57,15 +58,14 @@ class SettingsPage(theme.Page):
                            "again. The mouse keeps working. Not used with \"Only add it to "
                            "History\".", 9).pack(fill="x", padx=(px(42), 0))
         self.setting_switch(box, "Allow Ignore to release the block", "allow_ignore")
-        line = tk.Frame(box, bg=theme.CARD)
+        line = theme.frame(box)
         line.pack(fill="x", pady=(px(6), 0))
         theme.label(line, "Maximum block time").pack(side="left", padx=(0, px(10)))
         self.minutes = tk.StringVar(value=minutes_text(settings.max_block_minutes))
-        menu = ttk.Combobox(line, textvariable=self.minutes, state="readonly", width=14,
-                            values=[minutes_text(n) for n in (*BLOCK_MINUTES, 0)])
-        menu.pack(side="left")
-        menu.bind("<<ComboboxSelected>>", lambda _e: self.minutes_chosen())
-        self.minutes_hint = theme.wrapped(box, "", 9, theme.AMBER)
+        # takefocus=0 as for the other protection settings: not for a fake keyboard
+        theme.combobox(line, self.minutes, [minutes_text(n) for n in (*BLOCK_MINUTES, 0)],
+                       self.minutes_chosen, takefocus=0).pack(side="left")
+        self.minutes_hint = theme.wrapped(box, "", 9, theme.WARNING_TEXT)
         self.minutes_hint.pack(fill="x")
         theme.wrapped(box, "Ways out with the mouse: lock and unlock the PC, or right-click the "
                            "shield near the clock and choose \"Unblock keyboard now\". "
@@ -82,7 +82,7 @@ class SettingsPage(theme.Page):
             theme.wrapped(box, about, 9).pack(fill="x", padx=(px(24), 0))
         self.custom = theme.wrapped(box, "" if level else (
             f"Your old config.json set {settings.min_confidence:.0%}, which is still used. "
-            "Choose a level to replace it."), 9, theme.AMBER)
+            "Choose a level to replace it."), 9, theme.WARNING_TEXT)
         self.custom.pack(fill="x")
 
         box = theme.card(self.body, "Starting and closing")
@@ -91,6 +91,12 @@ class SettingsPage(theme.Page):
         self.setting_switch(box, "Start minimised to the system tray", "start_minimised")
         self.setting_switch(box, "Keep running in the tray when the window is closed",
                             "close_to_tray")
+
+        box = theme.card(self.body, "Appearance")
+        self.theme = tk.StringVar(value=settings.theme)
+        for value, text in CHOICES.items():
+            ttk.Radiobutton(box, text=f"  {text}", value=value, variable=self.theme,
+                            command=self.theme_chosen).pack(anchor="w")
 
         box = theme.card(self.body, "History")
         self.setting_switch(box, "Also keep normal (HUMAN) verdicts", "log_human_verdicts")
@@ -124,6 +130,10 @@ class SettingsPage(theme.Page):
     def sensitivity_chosen(self):
         self.custom["text"] = ""
         self.guard.update(min_confidence=SENSITIVITY[self.level.get()])
+
+    def theme_chosen(self):
+        self.guard.update(theme=self.theme.get())
+        self.app.match_theme()
 
     def autostart_changed(self):
         self.app.attempt("Start with Windows could not be changed", startup.set_enabled,
