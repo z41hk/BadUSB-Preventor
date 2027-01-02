@@ -30,6 +30,7 @@ jobs:
       - name: Build the exe
         run: >
           pyinstaller --onefile --noconsole --name badusb-guard --icon assets/icon.ico
+          --version-file packaging/version_info.txt
           --add-data "models/badusb_model.joblib:models"
           --add-data "results/report.txt:results"
           --add-data "assets/icon.ico:assets"
@@ -58,6 +59,13 @@ jobs:
             if (-not (Get-Content out.txt)) { throw "$options printed nothing" }
           }
 
+      - name: Check the version in the exe's details
+        run: |
+          $version = python -c "from src.version import VERSION; print(VERSION)"
+          $details = (Get-Item dist/badusb-guard.exe).VersionInfo
+          if ($details.ProductVersion -ne $version) { throw "The exe says $($details.ProductVersion), not $version" }
+          Write-Output "$($details.ProductName) $($details.ProductVersion)"
+
       - name: Put the exe and the files for the user together
         run: Copy-Item config.json, README.md, LICENSE, "packaging/HOW TO RUN.txt" dist
 
@@ -67,13 +75,20 @@ jobs:
           path: dist/
 
   release:
-    # Only runs for version tags such as v1.0.0
+    # Only runs for version tags such as v2.0.0
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the version
+        run: |
+          version=$(python3 -c "from src.version import VERSION; print(VERSION)")
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "Tag $GITHUB_REF_NAME, but the code is $version"; exit 1; }
+
       - uses: actions/download-artifact@v8
         with:
           name: badusb-guard-windows
@@ -84,5 +99,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           zip -r badusb-guard-windows.zip badusb-guard
-          gh release create "$GITHUB_REF_NAME" badusb-guard-windows.zip badusb-guard/badusb-guard.exe \
-            --repo "$GITHUB_REPOSITORY" --title "BadUSB Guard $GITHUB_REF_NAME" --generate-notes
+          cp badusb-guard/badusb-guard.exe .
+          sha256sum badusb-guard-windows.zip badusb-guard.exe > SHA256SUMS.txt
+          # The release page has its own title, so the first line of the notes is left out
+          { tail -n +3 RELEASE_NOTES.md; printf '\n## SHA-256 checksums\n\n```\n'; cat SHA256SUMS.txt; echo '```'; } > notes.md
+          gh release create "$GITHUB_REF_NAME" badusb-guard-windows.zip badusb-guard.exe SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --title "BadUSB Guard $GITHUB_REF_NAME" --notes-file notes.md
