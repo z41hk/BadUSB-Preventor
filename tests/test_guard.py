@@ -6,6 +6,7 @@ import pytest
 
 from src.classifier import Classifier, Verdict
 from src.service.guard import RETRY_SECONDS, Guard
+from src.service.lockdown import Gate
 from src.service.schedule import Schedule, TimeWindow
 from src.service.settings import Settings, SettingsStore
 
@@ -17,19 +18,24 @@ OFFICE = Schedule("windows", [TimeWindow((0, 1, 2, 3, 4), "09:00", "17:00")])
 class FakeWatcher:
     """A keyboard that only does what the test says."""
     works = True
+    can_block = True
     made = []
 
-    def __init__(self, on_event, on_ready, on_failure):
+    def __init__(self, on_event, on_ready, on_interrupted, on_failure, gate):
         self.on_event, self.on_ready, self.on_failure = on_event, on_ready, on_failure
-        self.running = False
+        self.on_interrupted, self.gate = on_interrupted, gate
+        self.running, self.checks, self.pc_locked = False, 0, False
         FakeWatcher.made.append(self)
 
     def start(self):
         self.running = True
-        self.on_ready() if FakeWatcher.works else self.on_failure("no keyboard")
+        self.on_ready(FakeWatcher.can_block) if FakeWatcher.works else self.on_failure("no keyboard")
 
     def stop(self):
         self.running = False
+
+    def check(self):
+        self.checks += 1
 
     def type(self, keys, delay=0.01, hold=0.002, start=0.0):
         for i in range(keys):
@@ -37,16 +43,28 @@ class FakeWatcher:
             self.on_event("release", start + i * delay + hold)
 
 
+class FakeSession:
+    works, locked = True, None
+
+    def __init__(self, on_change): pass
+    def start(self): pass
+    def stop(self): pass
+    def is_locked(self): return self.locked
+
+
 class World:
     """A guard with a made-up clock, keyboard and lock screen."""
 
     def __init__(self, folder, **settings):
         FakeWatcher.works, FakeWatcher.made = True, []
+        settings = {"block_keyboard": False, **settings}  # test_lockdown.py switches it on
         self.now, self.seconds, self.locks = MONDAY_NOON, 0.0, 0
         self.store = SettingsStore(folder / "data", folder)
         self.store.save(Settings(**settings))
         self.guard = Guard(self.store, Classifier.load(), FakeWatcher, lambda: self.now,
-                           lambda: self.seconds, self.lock_pc)
+                           lambda: self.seconds, self.lock_pc, FakeSession,
+                           Gate(lambda: self.seconds + 1))
+        self.gate, self.session = self.guard.gate, self.guard.session
         self.guard.tick()
 
     def lock_pc(self):
@@ -78,7 +96,8 @@ class World:
 
 @pytest.fixture
 def world(tmp_path):
-    return lambda **settings: World(tmp_path, **settings)
+    yield lambda **settings: World(tmp_path, **settings)
+    FakeWatcher.can_block = True
 
 
 def test_always_on_starts_protected_and_stop_stays_off(world):
@@ -185,12 +204,11 @@ def test_detection_is_counted_logged_and_warned_once(world):
     assert w.guard.last_detection == w.now
     assert len(w.guard.read_history()[0]) == 3
     assert len(w.events("alert")) == 1 and w.locks == 0
-    w.guard.warning_closed()
+    w.guard.popup_closed()
     w.keyboard.type(21, start=10)
-    assert w.events("alert") == []      # within 10 seconds of closing the warning
-    w.later(seconds=11)
-    w.keyboard.type(21, start=20)
-    assert len(w.events("alert")) == 1
+    assert w.events("alert") == []      # within 3 seconds of closing the warning
+    w.later(seconds=3)
+    assert len(w.events("alert")) == 1  # it was not forgotten
 
 
 def test_human_typing_is_counted_and_only_logged_when_asked(world):
@@ -282,7 +300,7 @@ def test_clear_history(world):
 def test_nothing_about_keys_or_timing_is_stored(world):
     w = world(log_human_verdicts=True)
     w.keyboard.type(21)
-    assert w.store.log_path.read_text().splitlines()[0] == "timestamp,verdict,confidence,reason"
+    assert w.store.log_path.read_text().splitlines()[0] == "timestamp,verdict,confidence,reason,action"
     assert {p.name for p in w.store.folder.iterdir()} == {"settings.json", "badusb_guard_log.csv"}
     assert "schedule" in json.loads(w.store.path.read_text())
 

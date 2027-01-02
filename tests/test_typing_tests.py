@@ -1,4 +1,5 @@
 import csv
+import types
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,13 @@ def test_details_explain_a_missed_attack():
     assert "below the 80%" in judge(HARDER, recorder_with(UNSURE)).detail
     assert "known limitation" in judge(HARDER, recorder_with(PERSON)).detail
     assert "known limitation" not in judge(FAST, recorder_with(PERSON)).detail
+
+
+def test_details_say_what_would_have_been_blocked():
+    recorder = recorder_with(BOT)
+    assert "blocked" not in judge(FAST, recorder).detail
+    recorder.would_block = True
+    assert "would have been blocked" in judge(FAST, recorder).detail
 
 
 def test_recorder_ignores_typing_outside_the_test_box():
@@ -104,6 +112,8 @@ def test_the_sentence_is_the_one_from_the_tools_folder():
 
 
 class FakeGuard:
+    alerts = types.SimpleNamespace(blocked=False)
+
     """Delivers the keys of FakeKeyboard to the recorder, on a made-up clock."""
 
     def __init__(self, listening=True):

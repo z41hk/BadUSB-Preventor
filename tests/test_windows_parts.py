@@ -1,30 +1,35 @@
 """Keyboard thread, autostart, single instance and start file, with fakes for Windows."""
 import os
+import subprocess
 import sys
 import threading
+import time
 
 import pytest
 
 import badusb_guard_app
 from src.service import model_info, startup
-from src.service.keyboard import KeyboardWatcher, make_listener
+from src.service.keyboard import KeyboardWatcher
+from src.service.keyboard_hook import (
+    DOWN, PROBE, UP, KeyDecision, KeyInfo, KeyInput, LastInput, WindowsHook, make_hook)
+from src.service.lockdown import Gate
+from src.service.session import SessionWatcher, meaning, pc_is_locked
 from src.service.single_instance import ERROR_ALREADY_EXISTS, SingleInstance
 
 
 class FakeListener:
-    def __init__(self, on_press, on_release):
+    can_block = True
+    deaf = False
+
+    def __init__(self, on_press, on_release, _gate=None):
         self.on_press, self.on_release = on_press, on_release
-        self.alive, self.ident = True, 1
+        self.alive = True
 
     def start(self): pass
     def wait(self): pass
     def is_alive(self): return self.alive
     def stop(self): self.alive = False
-
-
-@pytest.fixture(autouse=True)
-def hook_is_fine(monkeypatch):
-    monkeypatch.setattr("src.service.keyboard.hook_is_missing", lambda listener: False)
+    def answers(self): return not self.deaf
 
 
 def watch(make_listener):
@@ -35,20 +40,22 @@ def watch(make_listener):
         messages.append(message)
         arrived.release()
 
-    watcher = KeyboardWatcher(lambda kind, t: note(kind, t), lambda: note("ready"),
-                              lambda text: note("failed", text), make_listener)
+    watcher = KeyboardWatcher(note, lambda can_block: note("ready"), lambda: note("interrupted"),
+                              lambda text: note("failed", text), Gate(), make_listener)
     watcher.start()
     return watcher, messages, lambda: arrived.acquire(timeout=5)
 
 
+def remember(listeners):
+    def make(*arguments):
+        listeners.append(FakeListener(*arguments))
+        return listeners[-1]
+    return make
+
+
 def test_keys_are_thrown_away_and_only_times_are_passed_on():
     listeners = []
-
-    def make(*callbacks):
-        listeners.append(FakeListener(*callbacks))
-        return listeners[0]
-
-    watcher, messages, wait = watch(make)
+    watcher, messages, wait = watch(remember(listeners))
     assert wait()
     listeners[0].on_press("SECRET")
     listeners[0].on_release("SECRET")
@@ -60,26 +67,90 @@ def test_keys_are_thrown_away_and_only_times_are_passed_on():
     assert not listeners[0].alive
 
 
-def test_a_keyboard_that_cannot_start_or_stops_is_reported():
-    def broken(*callbacks):
+def test_a_keyboard_that_cannot_start_is_reported():
+    def broken(*arguments):
         raise RuntimeError("no hook")
 
     _, messages, wait = watch(broken)
     assert wait() and messages[0][0] == "failed"
 
-    def dead(*callbacks):
-        listener = FakeListener(*callbacks)
-        listener.alive = False
-        return listener
 
-    _, messages, wait = watch(dead)
-    assert wait() and wait() and messages[-1][0] == "failed"
+def test_a_lost_hook_is_made_again():
+    listeners = []
+    watcher, messages, wait = watch(remember(listeners))
+    assert wait()
+    listeners[0].alive = False                 # the thread ended
+    assert wait() and wait()
+    listeners[1].deaf = True                   # Windows dropped it without a word
+    watcher.check()
+    assert wait() and wait()
+    watcher.stop()
+    assert [m[0] for m in messages] == ["ready", "interrupted"] * 2 + ["ready"]
+    assert len(listeners) == 3 and not listeners[1].alive
 
 
-def test_a_refused_hook_is_reported(monkeypatch):
-    monkeypatch.setattr("src.service.keyboard.hook_is_missing", lambda listener: True)
-    _, messages, wait = watch(FakeListener)
-    assert wait() and messages[0][0] == "failed"
+def test_the_watchdog_does_not_ask_while_the_pc_is_locked():
+    listeners = []
+    watcher, messages, wait = watch(remember(listeners))
+    assert wait()
+    watcher.pc_locked, listeners[0].deaf = True, True
+    watcher.check()
+    watcher.thread.join(0.4)
+    assert len(messages) == 1
+    listeners[0].deaf = False
+    watcher.pc_locked = False
+    watcher.stop()
+
+
+def test_if_the_test_key_never_works_the_hook_is_trusted(monkeypatch):
+    monkeypatch.setattr(FakeListener, "deaf", True)
+    listeners = []
+    watcher, messages, wait = watch(remember(listeners))
+    assert wait()
+    watcher.check()
+    assert wait() and wait()
+    watcher.thread.join(0.5)
+    watcher.stop()
+    assert [m[0] for m in messages] == ["ready", "interrupted", "ready"]
+
+
+def test_watchdog_asks_only_while_someone_uses_the_pc(monkeypatch):
+    last = LastInput()
+    monkeypatch.setattr(last, "tick", lambda: (1000, 2000))
+    assert last.is_recent()
+    last.probed()
+    assert not last.is_recent()                # that was our own test key
+    monkeypatch.setattr(last, "tick", lambda: (1000, 9000))
+    last.after_probe = None
+    assert not last.is_recent()
+
+
+def test_the_hook_swallows_presses_only_while_the_gate_is_closed():
+    heard, gate = [], Gate()
+    hook = KeyDecision(lambda _k: heard.append("press"), lambda _k: heard.append("release"), gate)
+    assert not hook.swallow(DOWN[0], 0)
+    gate.close(60)
+    assert hook.swallow(DOWN[0], 0) and hook.swallow(DOWN[1], 0)
+    assert not hook.swallow(UP[0], 0)          # or Shift could stay pressed for ever
+    assert heard == ["press"] * 3 + ["release"]
+    assert gate.swallowed == 2
+    gate.open()
+    assert not hook.swallow(DOWN[0], 0)
+    assert hook.swallow(DOWN[0], PROBE) and hook.probe_heard.is_set()
+    assert len(heard) == 5                     # the test key is not typing
+
+
+def test_sizes_of_the_windows_structures():
+    import ctypes
+    if ctypes.sizeof(ctypes.c_void_p) == 8:
+        assert ctypes.sizeof(KeyInput) == 40 and KeyInput.mark.offset == 24
+        assert KeyInfo.mark.offset == 16
+
+
+def test_session_messages():
+    assert meaning(0x02B1, 7) == "locked" and meaning(0x02B1, 8) == "unlocked"
+    assert meaning(0x0218, 18) == "resumed" and meaning(0x0218, 4) is None
+    assert meaning(0x0001, 7) is None
 
 
 class FakeRegistry:
@@ -205,14 +276,92 @@ def test_real_registry():
     assert not startup.is_enabled()
 
 
-@on_github_windows
-def test_real_keyboard_hook_hears_a_key(monkeypatch):
-    monkeypatch.undo()  # use the real hook_is_missing
-    from pynput.keyboard import Controller, Key
+def is_down(key):
+    """Does Windows think this key is pressed? A blocked press never gets this far."""
+    import ctypes
+    time.sleep(0.1)
+    return bool(ctypes.windll.user32.GetAsyncKeyState(key) & 0x8000)
 
-    watcher, messages, wait = watch(make_listener)
+
+F24 = 0x87  # a key that does nothing
+
+
+def press_f24_and_look():
+    import ctypes
+
+    from src.service.keyboard_hook import load_user32
+
+    def send(flags):
+        event = KeyInput(type=1, key=F24, flags=flags)
+        load_user32().SendInput(1, ctypes.byref(event), ctypes.sizeof(event))
+
+    send(0)
+    went_through = is_down(F24)
+    send(2)
+    return went_through
+
+
+@on_github_windows
+def test_real_hook_hears_blocks_and_answers():
+    heard, gate = [], Gate()
+    hook = WindowsHook(lambda _k: heard.append("press"), lambda _k: heard.append("release"), gate)
+    hook.start()
+    hook.wait()
+    assert hook.answers() and heard == []
+    assert press_f24_and_look() and heard == ["press", "release"]
+    gate.close(60)
+    assert not press_f24_and_look()
+    assert len(heard) == 4 and gate.swallowed == 1
+    gate.close(0.01)                            # the time limit works inside the hook
+    time.sleep(0.05)
+    assert press_f24_and_look()
+    gate.close(60)
+    hook.stop()                                 # no hook, no block
+    hook.thread.join(5)
+    assert press_f24_and_look()
+    assert not hook.answers()
+
+
+@on_github_windows
+def test_killing_the_app_gives_the_keyboard_back():
+    code = ("import time\nfrom src.service.keyboard_hook import WindowsHook\n"
+            "from src.service.lockdown import Gate\ngate = Gate()\n"
+            "hook = WindowsHook(lambda k: None, lambda k: None, gate)\nhook.start()\n"
+            "hook.wait()\ngate.close(600)\nprint('blocking', flush=True)\ntime.sleep(60)\n")
+    app = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    try:
+        assert app.stdout.readline().strip() == "blocking"
+        assert not press_f24_and_look()
+    finally:
+        app.kill()
+        app.wait()
+    assert press_f24_and_look()
+
+
+@on_github_windows
+def test_real_watcher_starts():
+    watcher, messages, wait = watch(make_hook)
     assert wait() and messages == [("ready",)]
-    Controller().tap(Key.f24)  # a key that does nothing
+    press_f24_and_look()
     assert wait() and wait()
     watcher.stop()
     assert [m[0] for m in messages] == ["ready", "press", "release"]
+
+
+@on_windows
+def test_real_session_window():
+    import ctypes
+
+    words, arrived = [], threading.Semaphore(0)
+    session = SessionWatcher(lambda word: (words.append(word), arrived.release()))
+    session.start()
+    assert session.made.wait(5) and session.window
+    for number in (7, 8):  # only a copy of the message, the PC is not locked
+        ctypes.windll.user32.PostMessageW(ctypes.c_void_p(session.window), 0x02B1, number, 0)
+        assert arrived.acquire(timeout=5)
+    assert words == ["locked", "unlocked"]
+    assert session.works
+    assert pc_is_locked() is not True
+    session.stop()
+    session.thread.join(5)
+    assert not session.thread.is_alive()

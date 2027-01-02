@@ -69,7 +69,7 @@ def test_detection_is_logged_without_timings_and_alerts_once(guard):
     guard.handle(Verdict("AUTOMATED", 0.99, "delay variation too low", []))
     guard.handle(Verdict("AUTOMATED", 0.99, "delay variation too low", []))
     rows = list(csv.reader(guard.log_path.open()))
-    assert rows[0] == ["timestamp", "verdict", "confidence", "reason"]
+    assert rows[0] == ["timestamp", "verdict", "confidence", "reason", "action"]
     assert len(rows) == 3
     assert len(guard.responses) == 1  # the second one is within the cooldown
 

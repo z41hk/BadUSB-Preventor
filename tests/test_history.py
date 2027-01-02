@@ -63,12 +63,16 @@ def test_export_can_be_read_again_and_clear_removes_the_log(log, tmp_path):
     assert read_log(log) == ([], 0)
 
 
-def test_the_log_of_an_older_version_gets_the_reason_column(tmp_path):
+@pytest.mark.parametrize("header", ["timestamp,verdict,confidence",
+                                    "timestamp,verdict,confidence,reason"])
+def test_the_log_of_an_older_version_gets_the_new_columns(tmp_path, header):
     path = tmp_path / "log.csv"
-    path.write_text("timestamp,verdict,confidence\n2027-01-01T10:00:00,AUTOMATED,0.97\n")
+    path.write_text(header + "\n2027-01-01T10:00:00,AUTOMATED,0.97\n")
     log_detection(path, VERDICT)
-    log_detection(path, VERDICT)
+    log_detection(path, VERDICT, "keyboard blocked")
     lines = path.read_text().splitlines()
-    assert lines[0] == "timestamp,verdict,confidence,reason"
+    assert lines[0] == "timestamp,verdict,confidence,reason,action"
     assert len(lines) == 4
-    assert [d.reason for d in read_log(path)[0]] == [VERDICT.reason] * 2 + [""]
+    detections = read_log(path)[0]
+    assert sorted(d.reason for d in detections) == ["", VERDICT.reason, VERDICT.reason]
+    assert sorted(d.action for d in detections) == ["", "", "keyboard blocked"]

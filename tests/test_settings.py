@@ -67,7 +67,8 @@ def test_a_damaged_file_gives_the_defaults_and_keeps_a_copy(store, content):
 
 @pytest.mark.parametrize("name, bad", [
     ("response", "explode"), ("response", []), ("min_confidence", 2), ("min_confidence", True),
-    ("alert_cooldown_seconds", "10"), ("close_to_tray", "yes"), ("schedule", 5),
+    ("max_block_minutes", 61), ("max_block_minutes", 2.5),
+    ("max_block_minutes", True), ("block_keyboard", "yes"), ("close_to_tray", "yes"), ("schedule", 5),
     ("schedule", {"mode": "sometimes"}), ("schedule", {"mode": "windows", "windows": [None]}),
     ("schedule", {"windows": [{"days": [9], "start": "09:00", "end": "10:00"}]}),
     ("last_self_check", "yesterday"), ("last_self_check", 5),
@@ -85,6 +86,23 @@ def test_saving_to_a_blocked_folder_is_reported(tmp_path):
     assert store.load() == Settings()
     assert not store.save(Settings())
     assert "could not be saved" in store.notices[-1]
+
+
+def test_safe_defaults_for_the_keyboard_block():
+    settings = Settings()
+    assert (settings.block_keyboard, settings.allow_ignore, settings.max_block_minutes) == (
+        True, False, 10)
+
+
+def test_the_error_log_stays_small_and_shows_the_place(store):
+    store.folder.mkdir(parents=True)
+    (store.folder / "errors.log").write_text("x" * 200_000)
+    try:
+        raise RuntimeError("broken")
+    except RuntimeError as error:
+        store.log_error("Test", error)
+    text = (store.folder / "errors.log").read_text()
+    assert "Test: RuntimeError: broken  test_settings.py:" in text and len(text) < 200
 
 
 def test_settings_live_in_appdata_on_windows(monkeypatch, tmp_path):
