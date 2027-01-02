@@ -12,7 +12,7 @@ class Detection:
     time: datetime
     verdict: str
     confidence: float
-    reason: str       # empty for detections logged before version 1.1.0
+    reason: str       # empty for detections logged before version 2.0.0
     action: str = ""  # such as "keyboard blocked"
 
 

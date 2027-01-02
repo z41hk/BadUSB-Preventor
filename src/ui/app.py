@@ -32,7 +32,7 @@ class App:
         self.warning, self.tray, self.page = None, None, None
         self.told_about_tray = False
         theme.set_up(root)
-        root.title("BadUSB Guard")
+        root.title(f"BadUSB Guard {VERSION}")
         root.geometry(f"{px(1020)}x{px(720)}")
         root.minsize(px(820), px(560))
         root.iconphoto(True, theme.picture("app", lambda: theme.icons.shield(256, theme.BLUE)))

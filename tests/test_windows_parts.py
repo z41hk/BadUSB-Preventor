@@ -15,6 +15,7 @@ from src.service.keyboard_hook import (
 from src.service.lockdown import Gate
 from src.service.session import SessionWatcher, meaning, pc_is_locked
 from src.service.single_instance import ERROR_ALREADY_EXISTS, SingleInstance
+from src.version import VERSION
 
 
 class FakeListener:
@@ -238,7 +239,7 @@ def test_start_file_passes_the_old_options_on(monkeypatch):
 
 def test_version(capsys):
     assert badusb_guard_app.main(["--version"]) == 0
-    assert capsys.readouterr().out.startswith("BadUSB Guard 1.")
+    assert capsys.readouterr().out == f"BadUSB Guard {VERSION}\n"
 
 
 def test_model_facts_come_from_the_report(tmp_path):

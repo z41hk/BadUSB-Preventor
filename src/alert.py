@@ -7,7 +7,7 @@ from pathlib import Path
 
 LOG_HEADER = ["timestamp", "verdict", "confidence", "reason", "action"]
 OLD_HEADERS = ("timestamp,verdict,confidence",          # version 1.0.0
-               "timestamp,verdict,confidence,reason")   # test builds of version 1.1.0
+               "timestamp,verdict,confidence,reason")   # early test builds of version 2.0.0
 
 
 def log_detection(path, verdict, action=""):

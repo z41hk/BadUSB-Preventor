@@ -28,7 +28,7 @@ def machine(clock):
 # --- the state machine -----------------------------------------------------------------------
 
 def test_every_detection_gets_a_popup_even_in_the_cooldown(machine, clock):
-    """The bug of the first 1.1.0 build: 10 silent seconds after every closed popup."""
+    """The bug of the first test build of the app: 10 silent seconds after every closed popup."""
     for number in range(5):
         assert machine.detection("first", None) == "show"
         assert machine.state is State.ALERT
