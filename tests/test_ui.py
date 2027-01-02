@@ -12,10 +12,12 @@ from src.service.guard import Guard, Status
 from src.service.schedule import Schedule
 from src.service.settings import Settings, SettingsStore
 from src.service.typing_tests import TESTS, not_finished
-from src.ui import icons, warning
+from src.ui import icons, theme, warning
 from src.ui.app import App
+from src.ui.palette import DARK, LIGHT
 from src.ui.theme import STATE_LOOK, Repeater
 from src.ui.tray import Tray
+from src.version import REPO_URL
 from tests.test_guard import FakeSession, FakeWatcher, World
 
 BOT = Verdict("AUTOMATED", 0.99, "keys released too quickly", [])
@@ -117,10 +119,24 @@ def test_a_tray_that_refuses_a_message_does_no_harm(pystray):
     tray.notify("title", "text")
 
 
+def test_tray_shield_is_drawn_for_the_taskbar(pystray):
+    tray = Tray(queue.SimpleQueue(), "dark")
+    tray.show(Status("on", "Protected", ""))
+    on_dark = tray.icon.icon
+    tray.match_taskbar("light")
+    on_light = tray.icon.icon
+    assert on_dark.tobytes() != on_light.tobytes()
+    edge = (32, 3)  # just below the top of the shield
+    assert on_dark.getpixel(edge)[:3] == (255, 255, 255) != on_light.getpixel(edge)[:3]
+    tray.match_taskbar("light")
+    assert tray.icon.icon is on_light  # no needless drawing
+
+
 def test_every_state_has_a_different_looking_shield():
     assert set(STATE_LOOK) == {"on", "blocked", "starting", "interrupted", "off",
                                "problem", "schedule", "paused"}
-    pictures = {state: icons.shield(32, *look).tobytes() for state, look in STATE_LOOK.items()}
+    pictures = {state: icons.shield(32, LIGHT[token], symbol).tobytes()
+                for state, (token, symbol) in STATE_LOOK.items()}
     assert len({pictures[s] for s in ("on", "blocked", "starting", "off",
                                                "schedule")}) == 5
 
@@ -147,9 +163,10 @@ class FakeButton(Anything):
 def popup(monkeypatch, tmp_path):
     """A warning window made of fakes, on a real guard with a fake keyboard."""
     monkeypatch.setattr(warning, "theme", types.SimpleNamespace(
-        CARD="", RED="", MUTED="", button=FakeButton, label=Anything, shield=lambda *_: None))
-    monkeypatch.setattr(warning, "tk", types.SimpleNamespace(
-        Toplevel=Anything, Frame=Anything, Label=Anything))
+        SURFACE="", DANGER="", DANGER_TEXT="", ON_COLOUR="", MUTED="", name="dark",
+        button=FakeButton, label=Anything, frame=Anything, alarm=lambda *_: None,
+        paint=lambda widget, **_tokens: widget))
+    monkeypatch.setattr(warning, "tk", types.SimpleNamespace(Toplevel=Anything))
     locks = []
     monkeypatch.setattr(warning, "lock_workstation", lambda: locks.append(1) or True)
 
@@ -225,11 +242,12 @@ def test_popup_gets_a_lock_button_when_a_block_starts_behind_it(popup):
 # --- with a real window, skipped on GitHub ------------------------------------------------
 
 class FakeTray:
-    def __init__(self, _messages):
+    def __init__(self, _messages, _taskbar):
         self.notes = []
 
     def works(self): return True
     def show(self, status): pass
+    def match_taskbar(self, taskbar): self.taskbar = taskbar
     def notify(self, *note): self.notes.append(note)
     def stop(self): pass
 
@@ -363,6 +381,63 @@ def test_history_page_filters_and_clears(app, monkeypatch):
     monkeypatch.setattr(app, "ask", lambda *_: True)
     page.clear()
     assert app.guard.read_history() == ([], 0)
+
+
+def test_switching_the_theme_changes_every_widget_and_keeps_the_page(app, monkeypatch):
+    app.guard.update(block_keyboard=True)
+    app.guard.start()
+    app.guard.handle(BOT)
+    app.poll()
+    app.open_page("Settings")
+    page = app.pages["Settings"]
+    for name, colours, other in (("dark", DARK, LIGHT), ("light", LIGHT, DARK)):
+        page.theme.set(name)
+        page.theme_chosen()
+        assert app.guard.settings.theme == theme.name == name
+        only_other = set(other.values()) - set(colours.values())
+        for widget in theme.everything_in(app.root):  # also the open warning
+            for option in widget.keys():
+                assert str(widget[option]) not in only_other, (widget, option)
+    assert app.page is page and app.warning is not None
+    # "Use Windows setting" follows a change while the app is open
+    page.theme.set("system")
+    page.theme_chosen()
+    windows = ["dark"]
+    monkeypatch.setattr(app_module.appearance, "theme_for", lambda _choice: windows[0])
+    for _ in range(20):
+        app.poll()
+    assert theme.name == "dark"
+
+
+def test_a_fake_keyboard_cannot_reach_what_weakens_the_protection(app):
+    allowed = {"Dashboard", "Schedule", "Test", "History", "Settings", "About", "Export",
+               "Export report", "Run now", "Dismiss", "Light", "Dark", "Use Windows setting",
+               "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", REPO_URL}
+    for widget in theme.everything_in(app.root):
+        if "text" in widget.keys():
+            focus = str(widget["takefocus"]) if "takefocus" in widget.keys() else "0"
+            if widget.winfo_class() in ("Label", "Frame") and focus != "1":
+                continue
+            if focus != "0":
+                assert widget["text"].strip() in allowed, widget["text"]
+    block_time = [w for w in theme.everything_in(app.pages["Settings"])
+                  if w.winfo_class() == "TCombobox"]
+    assert [str(w["takefocus"]) for w in block_time] == ["0"]
+
+
+def test_a_warning_takes_the_mouse_back_from_an_open_question(app):
+    seen = []
+
+    def detection():
+        app.guard.handle(BOT)
+        app.poll()
+        seen.append((app.warning is not None, app.root.grab_current()))
+        app.quit()  # also ends the question
+
+    app.guard.start()
+    app.root.after(200, detection)
+    assert app.ask("Clear history", "Sure?", "Delete all") is False
+    assert seen == [(True, None)]
 
 
 def test_closing_hides_or_quits(app):

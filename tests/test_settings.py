@@ -18,7 +18,7 @@ def test_first_start_without_an_old_version_uses_the_defaults(store):
 
 
 def test_everything_survives_saving_and_loading(store):
-    settings = Settings(response="lock", min_confidence=0.5, close_to_tray=False,
+    settings = Settings(response="lock", min_confidence=0.5, close_to_tray=False, theme="dark",
                         last_self_check="2027-01-04T12:00:00", last_self_check_result="PASS",
                         schedule=Schedule("windows", [TimeWindow((4,), "22:00", "06:00")],
                                           True, "07:30"))
@@ -66,7 +66,7 @@ def test_a_damaged_file_gives_the_defaults_and_keeps_a_copy(store, content):
 
 
 @pytest.mark.parametrize("name, bad", [
-    ("response", "explode"), ("response", []), ("min_confidence", 2), ("min_confidence", True),
+    ("response", "explode"), ("theme", "pink"), ("theme", None), ("theme", []), ("response", []), ("min_confidence", 2), ("min_confidence", True),
     ("max_block_minutes", 61), ("max_block_minutes", 2.5),
     ("max_block_minutes", True), ("block_keyboard", "yes"), ("close_to_tray", "yes"), ("schedule", 5),
     ("schedule", {"mode": "sometimes"}), ("schedule", {"mode": "windows", "windows": [None]}),
@@ -78,6 +78,14 @@ def test_one_bad_setting_does_not_lose_the_others(store, name, bad):
     store.path.write_text(json.dumps({"start_minimised": True, "from_the_future": 1, name: bad}))
     assert store.load() == Settings(start_minimised=True)
     assert name in store.notices[0]
+
+
+def test_settings_of_version_2_0_0_get_the_windows_theme(store):
+    store.folder.mkdir(parents=True)
+    store.path.write_text(json.dumps({"response": "lock", "close_to_tray": False}))
+    settings = store.load()
+    assert settings.theme == "system" and settings.response == "lock"
+    assert store.notices == []
 
 
 def test_saving_to_a_blocked_folder_is_reported(tmp_path):

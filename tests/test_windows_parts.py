@@ -8,13 +8,14 @@ import time
 import pytest
 
 import badusb_guard_app
-from src.service import model_info, startup
+from src.service import appearance, model_info, startup
 from src.service.keyboard import KeyboardWatcher
 from src.service.keyboard_hook import (
     DOWN, PROBE, UP, KeyDecision, KeyInfo, KeyInput, LastInput, WindowsHook, make_hook)
 from src.service.lockdown import Gate
 from src.service.session import SessionWatcher, meaning, pc_is_locked
 from src.service.single_instance import ERROR_ALREADY_EXISTS, SingleInstance
+from src.ui import title_bar
 from src.version import VERSION
 
 
@@ -267,6 +268,26 @@ def test_real_single_instance(monkeypatch):
     assert first.should_show() and not first.should_show()
     first.close()
     second.close()
+
+
+@on_windows
+def test_real_theme_settings_can_be_read():
+    assert appearance.uses_light(appearance.APPS) in (True, False, None)
+    assert appearance.theme_for("system") in ("light", "dark")
+    assert appearance.taskbar_theme() in ("light", "dark")
+
+
+@on_github_windows
+def test_real_title_bar_can_be_dark():
+    import ctypes
+
+    user32 = ctypes.WinDLL("user32")  # a hidden window, without tkinter
+    user32.CreateWindowExW.restype = ctypes.c_void_p
+    window = user32.CreateWindowExW(0, "Static", "test", 0x00CF0000, 0, 0, 200, 100,
+                                    None, None, None, None)
+    assert window
+    assert title_bar.set_dark(window, True) and title_bar.set_dark(window, False)
+    user32.DestroyWindow(ctypes.c_void_p(window))
 
 
 @on_github_windows
