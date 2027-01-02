@@ -10,8 +10,8 @@ from src.ui.theme import px
 # The numbers come from the saved model on the 15 people kept out of its training,
 # see results/report.txt.
 SENSITIVITY_TEXT = {
-    "low": ("Low", "Warns only when the model is at least 99% sure. Fewest false alarms, but "
-                   "attacks that fake human key holds are missed."),
+    "low": ("Low", "Warns from 99%. In our tests it caught 54% of random-delay attacks, with no "
+                   "false alarms on human typing."),
     "standard": ("Standard (recommended)", "Warns from 80%. In our tests it caught 77% of "
                  "random-delay attacks, with a false alarm on 0.1% of human typing."),
     "high": ("High", "Warns from 50%. In our tests it caught 82% of random-delay attacks, with "
