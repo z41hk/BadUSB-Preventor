@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from src.config import app_folder, load_config
+from src.service.appearance import CHOICES
 from src.service.schedule import Schedule
 
 SETTINGS_FILE = "settings.json"
@@ -56,6 +57,7 @@ class Settings:
     log_human_verdicts: bool = False     # True also logs normal typing verdicts
     start_minimised: bool = False
     close_to_tray: bool = True
+    theme: str = "system"                # see CHOICES in appearance.py
     schedule: Schedule = field(default_factory=Schedule)
     last_self_check: str = ""            # when the last self-check ran, and how it went
     last_self_check_result: str = ""
@@ -63,6 +65,8 @@ class Settings:
     def __post_init__(self):
         if self.response not in RESPONSES:
             raise ValueError(f"response must be one of {', '.join(RESPONSES)}")
+        if self.theme not in CHOICES:
+            raise ValueError(f"theme must be one of {', '.join(CHOICES)}")
         if isinstance(self.min_confidence, bool) or not isinstance(
                 self.min_confidence, (int, float)):
             raise ValueError("min_confidence must be a number")
