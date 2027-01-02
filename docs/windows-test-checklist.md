@@ -22,7 +22,6 @@ Quit any older BadUSB Guard first.
 - [ ] Start **Harder attack** and quickly click on another window. Expect NOT FINISHED, and nothing typed in the other window.
 - [ ] **Run all tests**, then **Export report** once as text and once as CSV. Open both files.
 - [ ] No warning appeared, the PC did not lock, and History has no lines from these tests.
-
 - [ ] The PASS details say "Outside a test, the keyboard would have been blocked", but the keyboard still works.
 
 ## Keyboard block
@@ -99,7 +98,6 @@ Quit any older BadUSB Guard first.
 
 - [ ] `.\badusb-guard.exe --simulate | Out-Host` prints the demo in the terminal.
 - [ ] `.\badusb-guard.exe --cli` opens a console window that shows verdicts. Ctrl+C stops it.
-
 - [ ] Look for `%APPDATA%\BadUSBGuard\errors.log`. It should not exist. If it does, send its lines along with your results.
 
 ## Results

@@ -1,35 +1,38 @@
 # BadUSB Guard
 
-BadUSB Guard warns you when a "keyboard" types like a machine.
+BadUSB Guard warns you when a "keyboard" types like a machine, and blocks it.
 
-A BadUSB or Rubber Ducky device looks like a USB stick, but tells the computer it is a keyboard and types commands at machine speed. BadUSB Guard runs on Windows, watches the **timing** of typing in short windows, and uses a small machine learning model to decide whether it was a HUMAN or AUTOMATED. If it looks automated, it shows a warning and can lock the PC.
+A BadUSB or Rubber Ducky device looks like a USB stick, but tells the computer it is a keyboard and types commands at machine speed. BadUSB Guard is a Windows app that watches the **timing** of typing. A small machine learning model decides whether a HUMAN typed it or whether it was AUTOMATED. If it looks automated, the app shows a warning and blocks the keyboard until you lock and unlock the PC.
 
-In the desktop app it also blocks the keyboard until you lock and unlock the PC.
+It never looks at which keys you press.
 
 University project for BAXI 1113 Artificial Intelligence, Cluster 2: AI for Cybersecurity.
 
-## The app
+## Features
 
-Version 1.1.0 is a normal Windows app with a window and a tray icon. You do not need PowerShell.
+Version 2.0.0 is a normal Windows app with a window and a tray icon. You do not need PowerShell. What is new is in the [changelog](CHANGELOG.md).
+
+- **Live protection** with a clear status, counters and the latest verdicts
+- **A reason for every warning**, such as "keys released too quickly"
+- **Keyboard lockdown** after a detection, with several [ways to get the keyboard back](#keyboard-lockdown-safety)
+- **Schedule** for protection times and a daily self-check
+- **Tests inside the app**, with a report you can export, and a safe 5-second Lockdown demo
+- **History** of detections with filters and export
+- **Settings** for the response, lockdown, sensitivity, start with Windows and the tray
+- **Private**: only key timings are used, and nothing you type is stored or sent
+- **Command line version** for scripts and demos
+
+## Screenshots
 
 <!-- Replace each picture with a screenshot from a real Windows PC. Keep the same file names. -->
-*These pictures are placeholders. They were made on a Linux test screen with sample data, so the window borders look different on Windows.*
+*These pictures are placeholders. They were made on a Linux test screen with sample data, so the window looks a little different on Windows.*
 
 | | |
 |---|---|
-| ![Dashboard with a green Protected card](docs/ui-dashboard.png) | ![Schedule page with chosen times](docs/ui-schedule.png) |
-| ![Test page with PASS results](docs/ui-test.png) | ![History page with a table of detections](docs/ui-history.png) |
-| ![Settings page](docs/ui-settings.png) | ![Warning window with a Lock button and a countdown](docs/ui-warning.png) |
-| ![Dashboard with a red Keyboard blocked card](docs/ui-blocked.png) | |
-
-| Page | What you can do there |
-|---|---|
-| Dashboard | See if you are protected, start and stop, watch live verdicts |
-| Schedule | Choose when protection is on, and plan a daily self-check |
-| Test | Run all tests inside the app and export a report |
-| History | Look through past detections, filter, export and clear them |
-| Settings | Choose the response, keyboard block, sensitivity, start with Windows and tray behaviour |
-| About | Version, model scores, privacy and limitations |
+| **Dashboard**<br>![Dashboard with a green Protected card](docs/ui-dashboard.png) | **Test page**<br>![Test page with PASS results](docs/ui-test.png) |
+| **Warning popup**<br>![Warning window with a Lock button and a countdown](docs/ui-warning.png) | **Keyboard blocked**<br>![Dashboard with a red Keyboard blocked card](docs/ui-blocked.png) |
+| **Schedule**<br>![Schedule page with chosen times](docs/ui-schedule.png) | **History**<br>![History page with a table of detections](docs/ui-history.png) |
+| **Settings**<br>![Settings page](docs/ui-settings.png) | |
 
 ## Demo of the command line version
 
@@ -49,7 +52,7 @@ Screenshots from a real Windows PC with version 1.0.0, cropped to the relevant p
 
 ## Privacy
 
-- The program uses **only the times** at which keys are pressed and released. It never records which keys they were. The two functions that receive keyboard events (`on_press` and `on_release`, in `src/service/keyboard.py` for the app. Its hook in `src/service/keyboard_hook.py` never reads which key it was and `src/monitor.py` for the command line) ignore the key and keep the time.
+- The program uses **only the times** at which keys are pressed and released. It never records which keys they were. In the app, the keyboard hook (`src/service/keyboard_hook.py`) does not read which key it was. In the command line version, `on_press` and `on_release` (`src/monitor.py`) ignore the key and keep the time.
 - Timings stay in memory and are thrown away after each check. **Keystrokes and timings are never written to disk.**
 - The log file holds five things per detection: time, verdict, confidence, a short reason such as "keys released too quickly", and what the program did, such as "keyboard blocked".
 - If the app has a problem, it notes the time, the error and the place in the code in `errors.log`. Nothing about typing.
@@ -98,7 +101,7 @@ python badusb_guard_app.py     the app with a window
 python badusb_guard.py         the command line version
 ```
 
-### Keyboard block
+### Keyboard lockdown safety
 
 When automated typing is detected, the app blocks every key press in Windows and shows a warning that you use with the mouse. Click **Lock this PC** and sign in again. Unlocking proves that a person is there, so the keyboard works again. Protection stays on and can warn and block again at once.
 
@@ -228,7 +231,9 @@ With the 80% confidence limit of the live program, the saved tree raises an aler
 ![Confusion matrix](results/confusion_matrix.png)
 ![Decision tree](results/decision_tree.png)
 
-## What changed and why
+## How the model was improved
+
+These changes were made for v1.0.0. Version 2.0.0 uses the same model.
 
 All rows are the decision tree, tested by person.
 
@@ -262,24 +267,27 @@ All rows are the decision tree, tested by person.
 - **The features were chosen with 36 of the 51 people.** The 5-group result includes those people, so it may be slightly optimistic. The 15 others were not used for any choice.
 - **Other software also types automatically.** Password managers, text expanders and barcode scanners can trigger a warning.
 - **Windows protects some programs.** Unless BadUSB Guard runs as administrator, it may not see or block typing into administrator windows.
-- **Antivirus may flag it.** Keyboard hooks and PyInstaller exes both look suspicious to antivirus software. The source code is here to check, and you can build the exe yourself.
+- **Antivirus and SmartScreen may warn about it.** The exe is not signed, and keyboard hooks and PyInstaller exes both look suspicious to antivirus software. The source code is here to check, and you can build the exe yourself.
 
 ## Test on Windows
 
 Follow the [Windows manual test checklist](docs/windows-test-checklist.md). It covers the app, the tray, the schedule, the lock and the command line.
 
-**Tested on Windows.** On 1 January 2027, automated typing was confirmed with the command line version 1.0.0 on a real Windows PC: the script typed into Notepad, the warning window appeared, and the console showed the AUTOMATED lines.
+**Tested on a real Windows PC.**
 
-On 2 January 2027, a test build of the 1.1.0 app was tried on a real Windows PC. The first warning appeared, but a second one within 10 seconds did not. That is fixed. GitHub's Windows machine checks with real key presses that the hook hears keys, blocks them, and lets go when the time is over or the app is killed. Locking, unlocking, sleep, the tray and the final window still need the checklist on a real PC.
+- **1 January 2027, version 1.0.0:** the script typed into Notepad, the warning window appeared, and the console showed the AUTOMATED lines.
+- **2 January 2027, the app of version 2.0.0:** the keyboard lockdown, the warning popup, the tray, locking and unlocking, and the Test page passed the manual tests.
+
+On every push, GitHub's Windows machine also checks with real key presses that the hook hears keys, blocks them, and lets go when the time is over or the app is killed.
 
 Unit tests: `python -m pytest`. Tests that open a real window are skipped on GitHub Actions, because Tk does not start reliably there.
 
 ## Build the exe
 
-GitHub Actions builds it on every push (Actions tab, newest run, Artifacts). Pushing a version tag such as `v1.0.0` also creates a Release with the exe. To build it yourself on Windows:
+GitHub Actions builds it on every push (Actions tab, newest run, Artifacts). Pushing a version tag such as `v2.0.0` also creates a Release with the zip, the exe, their SHA-256 checksums and the text of [`RELEASE_NOTES.md`](RELEASE_NOTES.md). Change the version in `src/version.py` first; the tests name every other file that must match. To build it yourself on Windows:
 
 ```
-pyinstaller --onefile --noconsole --name badusb-guard --icon assets/icon.ico --add-data "models/badusb_model.joblib:models" --add-data "results/report.txt:results" --add-data "assets/icon.ico:assets" --exclude-module pandas --exclude-module matplotlib badusb_guard_app.py
+pyinstaller --onefile --noconsole --name badusb-guard --icon assets/icon.ico --version-file packaging/version_info.txt --add-data "models/badusb_model.joblib:models" --add-data "results/report.txt:results" --add-data "assets/icon.ico:assets" --exclude-module pandas --exclude-module matplotlib badusb_guard_app.py
 ```
 
 The result is `dist\badusb-guard.exe`. `dist\badusb-guard.exe --selftest | Out-Host` checks that everything is inside. Copy `config.json` next to it if you use `--cli`.
