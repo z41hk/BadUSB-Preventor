@@ -1,14 +1,15 @@
-# BadUSB Guard 2.0.0
+# BadUSB Guard 2.1.0
 
 BadUSB Guard warns you when a "keyboard" types like a machine, and now blocks it. It looks only at typing rhythm and never records which keys you press.
 
 ## What's new
 
-- **A real Windows app.** Dashboard, Schedule, Test, History, Settings and About, plus a tray icon. No PowerShell needed.
-- **Keyboard lockdown.** When automated typing is detected, the keyboard is blocked until you lock and unlock the PC. The mouse keeps working.
-- **Protection times and a daily self-check.**
-- **Tests inside the app**, with a report you can export, and a safe 5-second Lockdown demo.
-- **Every detection shows a warning**, also right after the last one.
+- **Dark mode.** Choose Light, Dark or "Use Windows setting" under Settings > Appearance. By default the app follows Windows, also while it is open.
+- **Everything matches:** all pages, the warning window, title bars, and tray icons for light and dark taskbars.
+- **A clearer warning** with a strong red header in both themes.
+- **Easier to read and use.** All text meets the WCAG AA contrast, buttons react to the mouse, and harmless controls work with the keyboard and show an outline. Whatever stops or weakens the protection stays mouse only, so a fake keyboard cannot press it.
+
+Detection, keyboard lockdown, schedule, tests and history work exactly as in v2.0.0. Your settings and history are kept.
 
 The detection model is the same as in v1.0.0. On people it had never seen, it reaches 95.3% accuracy with 3.3% false alarms on human typing. It catches 100% of the simulated simple scripts and 81.9% of those with random delays.
 
@@ -18,7 +19,7 @@ The detection model is the same as in v1.0.0. On people it had never seen, it re
 2. Double-click `badusb-guard.exe`. The app opens with protection on.
 3. Open the Test page and click "Run all tests" to see it work.
 
-`HOW TO RUN.txt` in the zip has the same steps and more. If you used v1.0.0, quit it first.
+`HOW TO RUN.txt` in the zip has the same steps and more. If an older version is running, quit it first.
 
 **"Windows protected your PC"?** The exe is not signed with a paid certificate. Click **More info**, then **Run anyway**.
 

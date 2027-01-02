@@ -1,16 +1,16 @@
 # What Windows shows under Properties > Details of the exe.
 # The numbers must match src/version.py; a test checks it.
 VSVersionInfo(
-    ffi=FixedFileInfo(filevers=(2, 0, 0, 0), prodvers=(2, 0, 0, 0)),
+    ffi=FixedFileInfo(filevers=(2, 1, 0, 0), prodvers=(2, 1, 0, 0)),
     kids=[
         StringFileInfo([StringTable("040904B0", [
             StringStruct("FileDescription", "BadUSB Guard"),
-            StringStruct("FileVersion", "2.0.0"),
+            StringStruct("FileVersion", "2.1.0"),
             StringStruct("InternalName", "badusb-guard"),
             StringStruct("LegalCopyright", "MIT License"),
             StringStruct("OriginalFilename", "badusb-guard.exe"),
             StringStruct("ProductName", "BadUSB Guard"),
-            StringStruct("ProductVersion", "2.0.0"),
+            StringStruct("ProductVersion", "2.1.0"),
         ])]),
         VarFileInfo([VarStruct("Translation", [0x0409, 1200])]),
     ],

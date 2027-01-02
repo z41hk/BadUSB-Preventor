@@ -1,4 +1,4 @@
-BadUSB Guard 2.0.0: how to run
+BadUSB Guard 2.1.0: how to run
 ==============================
 
 1. Unzip this folder. Do not run the exe from inside the zip.
@@ -27,6 +27,8 @@ After a detection the app blocks the keyboard. The mouse keeps working.
 
 Closing the window keeps the app running next to the clock. To quit, click Quit
 in the app's menu, or right-click the shield icon and choose Quit.
+
+Light or dark? The app follows Windows. You can choose in Settings > Appearance.
 
 Settings and history are stored in %APPDATA%\BadUSBGuard.
 To remove the program: turn off "Start with Windows" in Settings, quit, then

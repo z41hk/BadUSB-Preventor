@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.1.0 (January 2027)
+
+Dark mode and a more polished look. Detection, keyboard lockdown, schedule and tests work exactly as in v2.0.0.
+
+**Added**
+
+- Settings > Appearance: Light, Dark or Use Windows setting, which is the default. The app switches at once, also when Windows changes while it is open.
+- Dark title bars, and tray icons for light and dark taskbars.
+- The shield of the app has a thin white edge, so it is clear on dark backgrounds.
+- Buttons and menu items react to the mouse. Harmless ones can also be reached with Tab and show an outline.
+
+**Changed**
+
+- The warning window has a full red header.
+- The question before clearing the history now has the colours of the app.
+- Green and amber words are slightly darker in the light theme, so all text meets the WCAG AA contrast of 4.5 to 1. A test checks this for both themes.
+- At large display scaling, the window no longer starts larger than the screen.
+- "Maximum block time" can no longer be reached with Tab. Everything that stops or weakens the protection is now mouse only, so a fake keyboard cannot use it.
+
 ## v2.0.0 (January 2027)
 
 The desktop app. Nobody needs PowerShell any more.
