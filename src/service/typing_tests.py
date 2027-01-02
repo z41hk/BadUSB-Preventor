@@ -71,9 +71,11 @@ class Result:
 class Recorder:
     """Collects the verdicts of one test. Gets timestamps only, never keys."""
 
-    def __init__(self, classify, min_confidence, check_whole_burst=True, accepts=lambda: True):
+    def __init__(self, classify, min_confidence, check_whole_burst=True, accepts=lambda: True,
+                 would_block=False):
         self.classify = classify
         self.min_confidence = min_confidence
+        self.would_block = would_block  # a real detection would block the keyboard
         self.accepts = accepts  # False while another window has the focus
         self.collector = WindowCollector(check_whole_burst)
         self.verdicts = []
@@ -126,6 +128,8 @@ def judge(test, recorder):
         return not_finished(test, f"Only {recorder.presses} key presses were heard. The model "
                                   f"needs {WINDOW_KEYS} without a break of 2 seconds.")
     checked = f"{len(detections)} of {len(verdicts)} typing windows raised a warning."
+    if detections and recorder.would_block:
+        checked += " Outside a test, the keyboard would have been blocked."
     if test.expected == "HUMAN":
         if detections:
             return result("FAIL", f"False alarm: {checked} Reason: {detections[0].reason}. "
@@ -188,6 +192,8 @@ class TestRun:
         self.on_done(result)
 
     def record(self):
+        if self.guard.alerts.blocked:
+            return not_finished(self.test, "The keyboard is blocked now. Release it first.")
         recorder = self.recorder = self.guard.begin_test(self.can_type)
         try:
             if not self.wait_until(self.guard.is_listening, 5):

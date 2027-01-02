@@ -5,28 +5,31 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-LOG_HEADER = ["timestamp", "verdict", "confidence", "reason"]
-OLD_HEADER = "timestamp,verdict,confidence"  # before version 1.1.0
+LOG_HEADER = ["timestamp", "verdict", "confidence", "reason", "action"]
+OLD_HEADERS = ("timestamp,verdict,confidence",          # version 1.0.0
+               "timestamp,verdict,confidence,reason")   # test builds of version 1.1.0
 
 
-def log_detection(path, verdict):
-    """Append time, verdict, confidence and reason. No timings or keys are written."""
+def log_detection(path, verdict, action=""):
+    """Append time, verdict, confidence, reason and what the program did about it.
+
+    No timings or keys are written."""
     path = Path(path)
     is_new = not path.exists()
     if not is_new:
-        add_reason_column(path)
+        add_new_columns(path)
     with path.open("a", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         if is_new:
             writer.writerow(LOG_HEADER)
         writer.writerow([datetime.now().isoformat(timespec="seconds"),
-                         verdict.label, f"{verdict.confidence:.2f}", verdict.reason])
+                         verdict.label, f"{verdict.confidence:.2f}", verdict.reason, action])
 
 
-def add_reason_column(path):
+def add_new_columns(path):
     """Give the log of an older version the new header. Its old lines stay as they are."""
     with path.open(encoding="utf-8", errors="replace") as file:
-        if file.readline().strip() != OLD_HEADER:
+        if file.readline().strip() not in OLD_HEADERS:
             return
         rest = file.read()
     path.write_text(",".join(LOG_HEADER) + "\n" + rest, encoding="utf-8")

@@ -12,7 +12,8 @@ class Detection:
     time: datetime
     verdict: str
     confidence: float
-    reason: str  # empty for detections logged before version 1.1.0
+    reason: str       # empty for detections logged before version 1.1.0
+    action: str = ""  # such as "keyboard blocked"
 
 
 def read_log(path):
@@ -40,7 +41,7 @@ def read_log(path):
                         or moment.tzinfo is not None):
                     raise ValueError
                 detections.append(Detection(moment, verdict, confidence,
-                                            row[3] if len(row) > 3 else ""))
+                                            *(row[3:5] + ["", ""])[:2]))
             except ValueError:
                 skipped += 1
     detections.sort(key=lambda d: d.time, reverse=True)
@@ -54,7 +55,7 @@ def filter_detections(detections, now, days=None, verdict=None, text=""):
     return [d for d in detections
             if (first_day is None or d.time.date() >= first_day)
             and (verdict is None or d.verdict == verdict)
-            and text in d.reason.lower()]
+            and (text in d.reason.lower() or text in d.action.lower())]
 
 
 def export_csv(path, detections):
@@ -63,7 +64,7 @@ def export_csv(path, detections):
         writer.writerow(LOG_HEADER)
         for d in detections:
             writer.writerow([d.time.isoformat(timespec="seconds"), d.verdict,
-                             f"{d.confidence:.2f}", d.reason])
+                             f"{d.confidence:.2f}", d.reason, d.action])
 
 
 def clear_log(path):

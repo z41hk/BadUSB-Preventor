@@ -16,6 +16,8 @@ from src.service.schedule import Schedule
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "badusb_guard_log.csv"
+ERROR_FILE = "errors.log"
+MOST_ERROR_BYTES = 100_000
 
 RESPONSES = {
     "popup": "Show a warning",
@@ -48,7 +50,9 @@ class Settings:
     response: str = "popup_lock"         # see RESPONSES
     min_confidence: float = 0.8          # ignore detections less certain than this
     check_whole_burst: bool = True       # False: only the first 21 keys of a burst
-    alert_cooldown_seconds: float = 10   # do not warn again within this time
+    block_keyboard: bool = True          # block key presses after a detection
+    allow_ignore: bool = False           # True: Ignore in the popup also ends a block
+    max_block_minutes: int = 10          # 1 to 60, or 0 for "until I unlock the PC"
     log_human_verdicts: bool = False     # True also logs normal typing verdicts
     start_minimised: bool = False
     close_to_tray: bool = True
@@ -59,16 +63,15 @@ class Settings:
     def __post_init__(self):
         if self.response not in RESPONSES:
             raise ValueError(f"response must be one of {', '.join(RESPONSES)}")
-        for name in ("min_confidence", "alert_cooldown_seconds"):
-            value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError(f"{name} must be a number")
+        if isinstance(self.min_confidence, bool) or not isinstance(
+                self.min_confidence, (int, float)):
+            raise ValueError("min_confidence must be a number")
         if not 0 <= self.min_confidence <= 1:
             raise ValueError("min_confidence must be between 0 and 1")
-        if not 0 <= self.alert_cooldown_seconds <= 3600:
-            raise ValueError("alert_cooldown_seconds must be between 0 and 3600")
+        if type(self.max_block_minutes) is not int or not 0 <= self.max_block_minutes <= 60:
+            raise ValueError("max_block_minutes must be from 1 to 60, or 0")
         for name in ("check_whole_burst", "log_human_verdicts",
-                     "start_minimised", "close_to_tray"):
+                     "start_minimised", "close_to_tray", "block_keyboard", "allow_ignore"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be true or false")
         if isinstance(self.schedule, dict):
@@ -130,6 +133,22 @@ class SettingsStore:
                                 + ", ".join(bad) + ".")
         return Settings(**good)
 
+    def log_error(self, where, error):
+        """Note a program error: time, kind and place. Never anything about typing."""
+        place = error.__traceback__
+        while place is not None and place.tb_next is not None:
+            place = place.tb_next
+        line = f"{Path(place.tb_frame.f_code.co_filename).name}:{place.tb_lineno}" if place else ""
+        path = self.folder / ERROR_FILE
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            full = path.exists() and path.stat().st_size > MOST_ERROR_BYTES
+            with path.open("w" if full else "a", encoding="utf-8") as file:
+                file.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {where}: "
+                           f"{type(error).__name__}: {error}  {line}\n")
+        except OSError:
+            pass  # nothing more can be done with a full disk
+
     def keep_copy(self):
         try:
             shutil.copyfile(self.path, self.path.with_name("settings.damaged.json"))
@@ -147,7 +166,6 @@ class SettingsStore:
                     response=OLD_RESPONSES[config.response],
                     min_confidence=config.min_confidence,
                     check_whole_burst=config.check_whole_burst,
-                    alert_cooldown_seconds=min(config.alert_cooldown_seconds, 3600),
                     log_human_verdicts=config.log_human_verdicts)
                 old_log = self.old_folder / config.log_file
             except (OSError, ValueError, TypeError):
