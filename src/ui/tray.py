@@ -4,6 +4,7 @@ pystray runs its menu on its own thread and tkinter must only be used from the
 main thread, so a click only puts a word in the app's queue.
 """
 from src.ui import icons
+from src.ui.palette import ON_COLOUR, THEMES
 from src.ui.theme import STATE_LOOK
 
 
@@ -18,10 +19,11 @@ def harmless(method):
 
 
 class Tray:
-    def __init__(self, messages):
+    def __init__(self, messages, taskbar="dark"):
         import pystray  # imported here, because it fails on a system without a tray
 
         self.messages, self.state, self.running = messages, None, False
+        self.taskbar = taskbar  # "light" or "dark"
         item = pystray.MenuItem
         self.icon = pystray.Icon("badusb-guard", self.draw("starting"), "BadUSB Guard", (
             item("Open BadUSB Guard", self.send("open"), default=True),
@@ -35,9 +37,17 @@ class Tray:
             item("Quit", self.send("quit"))))
         self.icon.run_detached()
 
-    @staticmethod
-    def draw(state):
-        return icons.shield(64, *STATE_LOOK[state])
+    def draw(self, state):
+        """On a dark taskbar the shield gets a white edge, so it does not disappear."""
+        colours, (token, symbol) = THEMES[self.taskbar], STATE_LOOK[state]
+        return icons.shield(64, colours[token], symbol,
+                            rim=colours[ON_COLOUR] if self.taskbar == "dark" else None)
+
+    @harmless
+    def match_taskbar(self, taskbar):
+        if taskbar != self.taskbar:
+            self.taskbar = taskbar
+            self.icon.icon = self.draw(self.state or "starting")
 
     def send(self, word):
         return lambda _icon, _item: self.messages.put((word, None))
